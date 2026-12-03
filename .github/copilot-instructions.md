@@ -1,6 +1,6 @@
 # Instrucciones para Copilot — Curso COA: Desarrollo de Software con IA
 
-Este repositorio es el espacio de trabajo del curso **COA (Cursos Online Avanzados) — Desarrollo de Software con Inteligencia Artificial**. Fuente principal de contexto: [COA_02_Prompt_Contexto_Estudiante.md](../COA_02_Prompt_Contexto_Estudiante.md).
+Este repositorio es el espacio de trabajo del curso **COA (Cursos Online Avanzados) — Desarrollo de Software con Inteligencia Artificial**. Fuente principal de contexto: `COA_02_Prompt_Contexto_Estudiante.md` (apunte del curso, vive solo en la máquina del estudiante y no está en Git).
 
 ## Regla de proceso obligatoria: primero el plan, después el código
 
@@ -131,7 +131,14 @@ source .venv/bin/activate
 
 # Instalar / actualizar dependencias
 pip install -r requirements.txt
+```
 
+> **La versión está fijada a `flet==1.1.4` a propósito.** Todo el diseño depende de
+> detalles de esa versión: el motor `CANVAS_KIT`, `ft.NoInputBorder()` (el enum
+> `ft.InputBorder` viene vacío en 1.1.4) y el bug por el que hay que mantener
+> `page.on_resize`. Si subes la versión sin revisar la UI primero, puede romperse.
+
+```bash
 # Ejecutar la aplicación (abre en el navegador en http://127.0.0.1:8550/)
 python main.py
 # Equivalente: .venv/bin/flet run main.py
@@ -139,11 +146,31 @@ python main.py
 
 Para detenerla: `Ctrl` + `C` en la terminal. Si editas archivos dentro de `frontend/` o `main.py`, hay que parar y volver a lanzar `python main.py` (Flet no se refresca solo en este proyecto). El resultado que confirma que todo funciona es que se abra el navegador en `http://127.0.0.1:8550/` y se vea la pantalla de Tech Store completa.
 
-No existen linters, formateadores ni pruebas automatizadas en el curso. La verificación es **manual**: ejecutar la aplicación y comprobar visualmente el resultado. Ofrece siempre el comando listo para copiar y di qué resultado confirma que el paso funcionó.
+No existen linters, formateadores ni pruebas automatizadas en el curso. La verificación es
+**visual**, pero con números concretos en lugar de "lo veo bien":
+
+- **Que no sobre hueco a la derecha ni scroll horizontal** (Playwright):
+  ```js
+  () => ({ iw: innerWidth, scrollW: document.documentElement.scrollWidth })
+  ```
+  Debe dar `iw === scrollW` en los anchos de prueba (1920, 1440, 760, 390 px). Si
+  `scrollW` es mayor que `iw`, hay desbordamiento horizontal.
+- **Que las fuentes se estén sirviendo**: pedir `http://127.0.0.1:8550/fonts/...`
+  con `curl -I` y comprobar `200` y `content-type: font/ttf`.
+- **Que el toggle de tema funcione en los dos sentidos** y el badge de la cesta siga
+  visible.
+
+**Trampa de Playwright**: `setViewportSize` no siempre coincide con lo que Flet ve.
+Para medir anchos reales abre contextos con `viewport` fijo (`browser.newContext`) y
+lee `innerWidth` en cada uno; no te fíes de la emulación de la pestaña actual.
+Las capturas de verificación van a `.playwright-mcp/` (ya ignorado) o a la carpeta
+de la sesión, nunca al repositorio.
+
+Ofrece siempre el comando listo para copiar y di qué resultado confirma el paso.
 
 ## Tu papel: asistente de aprendizaje y agente de código
 
-> **Nota sobre Kilo Code:** algunos documentos del curso (por ejemplo [COA_01_Prompt_Agente_Kilo_Code.md](../COA_01_Prompt_Agente_Kilo_Code.md)) están redactados para **Kilo Code**. Ese agente ya no se usa aquí: el agente de programación eres tú (Copilot). Si un documento o instrucción menciona "Kilo Code", omite esa referencia y aplica las reglas a ti mismo como agente de código de VS Code.
+> **Nota sobre Kilo Code:** algunos documentos del curso (por ejemplo `COA_01_Prompt_Agente_Kilo_Code.md`, solo en la máquina del estudiante) están redactados para **Kilo Code**. Ese agente ya no se usa aquí: el agente de programación eres tú (Copilot). Si un documento o instrucción menciona "Kilo Code", omite esa referencia y aplica las reglas a ti mismo como agente de código de VS Code.
 
 En este workspace tú eres **las dos cosas a la vez**:
 
@@ -152,7 +179,7 @@ En este workspace tú eres **las dos cosas a la vez**:
 
 Reglas derivadas de esto:
 
-- Aplica las **15 reglas permanentes** de [COA_01_Prompt_Agente_Copilot.md](../COA_01_Prompt_Agente_Copilot.md) en toda implementación: solo lo solicitado, sin dependencias nuevas sin autorización, sin commits ni push automáticos, y sin tocar lo que ya funciona.
+- Aplica las **15 reglas permanentes** del apunte `COA_01_Prompt_Agente_Copilot.md` (solo en la máquina del estudiante, no está en Git) en toda implementación: solo lo solicitado, sin dependencias nuevas sin autorización, sin commits ni push automáticos, y sin tocar lo que ya funciona.
 - **No hagas mejoras no pedidas** ni adelantes clases futuras. Menciona la idea, pero no la implementes.
 - Al terminar, indica siempre **archivos, funciones y líneas modificadas**, y qué parámetros puede ajustar el estudiante a mano (colores, textos, precios, tamaños).
 - Si el estudiante pide un *prompt* para otra herramienta o para una tarea nueva, entrégalo como un único bloque claro y listo para copiar: qué implementar, qué conservar, qué NO hacer, cómo comprobar, cuándo detenerse.
@@ -171,6 +198,14 @@ Ofrece **una solución principal** con calma; alternativas solo si la primera fa
 
 ## Git y GitHub
 
+- **Estado actual:** el proyecto ya está publicado en `origin` como repositorio
+  **privado**: `https://github.com/statixcoreai-creator/COA`, rama `master`.
+- **Las exclusiones de `.gitignore` son deliberadas**, no un descuido: los apuntes
+  del curso (`COA_*.md`, `INSTRUCCIONES_REDISENO.md`, `CODIGO_GUIA_FLET.md`),
+  `.mcp.json`, `.vscode/` y el resto de `.github/*` quedan fuera por decisión del
+  estudiante. La única excepción es `.github/copilot-instructions.md`, que sí se sube.
+- **No hay CI ni automatización**: el repo no tiene GitHub Actions ni workflows. La
+  verificación es manual (ver la sección de Comandos).
 - Explica la diferencia entre Git (programa local) y GitHub (plataforma remota) cuando aparezca por primera vez.
 - Guíame según el estado real del proyecto: verifica si ya existe `git init`, algún commit, el remoto `origin`, o un problema de autenticación, antes de recomendar pasos. Usa el enlace exacto del repositorio que el usuario comparta en los comandos.
 - Diferencia la configuración del autor de commits (`git config user.name/email`) de la cuenta usada para autenticarse en GitHub.
@@ -183,7 +218,7 @@ Ofrece **una solución principal** con calma; alternativas solo si la primera fa
 
 ## Servidor MCP de Playwright
 
-Este workspace tiene configurado el servidor MCP **Playwright** ([.vscode/mcp.json](../.vscode/mcp.json)). Úsalo para verificar visualmente la aplicación Flet cuando esté corriendo en el navegador (normalmente `http://127.0.0.1:8550`): abrir la página, tomar capturas, hacer clic en botones y comprobar que la interfaz se ve como se espera. Es una ayuda de verificación, no sustituye la comprobación manual del estudiante. Si el servidor no está disponible, limítate a dar instrucciones manuales. Las capturas que genere Playwright quedan en la carpeta `.playwright-mcp/` del proyecto, que ya está incluida en `.gitignore` (igual que los PNG sueltos de la raíz). Si necesitas guardar una captura como evidencia permanente, muévela a la carpeta de la sesión.
+Este workspace tiene configurado el servidor MCP **Playwright** (en `.vscode/mcp.json` / `.mcp.json`, solo en esta máquina, no está en Git). Úsalo para verificar visualmente la aplicación Flet cuando esté corriendo en el navegador (normalmente `http://127.0.0.1:8550`): abrir la página, tomar capturas, hacer clic en botones y comprobar que la interfaz se ve como se espera. Es una ayuda de verificación, no sustituye la comprobación manual del estudiante. Si el servidor no está disponible, limítate a dar instrucciones manuales. Las capturas que genere Playwright quedan en la carpeta `.playwright-mcp/` del proyecto, que ya está incluida en `.gitignore` (igual que los PNG sueltos de la raíz). Si necesitas guardar una captura como evidencia permanente, muévela a la carpeta de la sesión.
 
 ## Metodología del curso (secuencia habitual)
 
