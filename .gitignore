@@ -21,7 +21,11 @@ venv/
 # Ajustes locales del editor y del servidor MCP (rutas de esta máquina)
 .vscode/
 .mcp.json
-.github/
+# Se ignora TODO el contenido de .github/...
+.github/*
+# ...excepto las reglas del agente, que sí se suben a propósito: son útiles
+# desde cualquier máquina (VS Code las lee automáticamente).
+!.github/copilot-instructions.md
 
 # Apuntes del curso: material personal, no es código del proyecto.
 # README.md NO se ve afectado porque el patrón lista archivos concretos.
