@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>TechStore — Diseño de referencia (Opción 1)</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; font-family:'Segoe UI', Arial, sans-serif; }
+  body { background:#f1f5f9; color:#0f172a; }
+
+  /* Barra superior de promociones */
+  .promo { background:#0f172a; color:#cbd5e1; font-size:13px; text-align:center; padding:6px 0; }
+  .promo b { color:#f59e0b; }
+
+  /* Encabezado principal */
+  .header { background:#ffffff; border-bottom:1px solid #e2e8f0; padding:14px 40px;
+           display:flex; align-items:center; gap:24px; }
+  .logo { font-size:26px; font-weight:800; color:#0f172a; white-space:nowrap; }
+  .logo span { color:#2563eb; }
+  .search { flex:1; display:flex; max-width:560px; }
+  .search input { flex:1; border:2px solid #e2e8f0; border-right:none; border-radius:8px 0 0 8px;
+                  padding:10px 14px; font-size:14px; outline:none; }
+  .search button { background:#2563eb; color:#fff; border:none; border-radius:0 8px 8px 0;
+                    padding:10px 18px; font-size:14px; cursor:pointer; }
+  .header-icons { display:flex; gap:20px; font-size:14px; color:#334155; }
+  .header-icons .cart { position:relative; }
+  .header-icons .cart i { position:absolute; top:-8px; right:-10px; background:#f59e0b; color:#fff;
+                          border-radius:50%; width:18px; height:18px; font-size:11px; font-style:normal;
+                          display:flex; align-items:center; justify-content:center; }
+
+  /* Navegación de categorías */
+  .nav { background:#1e293b; padding:0 40px; display:flex; gap:6px; }
+  .nav a { color:#cbd5e1; text-decoration:none; font-size:14px; padding:12px 16px; display:block; }
+  .nav a:hover, .nav a.active { background:#2563eb; color:#fff; }
+
+  /* Banner principal (hero) */
+  .hero { margin:24px 40px; border-radius:16px; padding:48px 56px; color:#fff;
+          background:linear-gradient(120deg,#1d4ed8 0%,#3b82f6 55%,#0ea5e9 100%);
+          display:flex; justify-content:space-between; align-items:center; }
+  .hero h1 { font-size:36px; line-height:1.2; margin-bottom:12px; }
+  .hero p { font-size:16px; color:#dbeafe; margin-bottom:22px; max-width:480px; }
+  .hero .cta { background:#f59e0b; color:#0f172a; font-weight:700; border:none;
+               padding:14px 28px; border-radius:8px; font-size:15px; cursor:pointer; }
+  .hero .hero-art { display:flex; gap:18px; }
+  .hero .mock { width:130px; height:170px; border-radius:16px; background:rgba(255,255,255,.15);
+                border:1px solid rgba(255,255,255,.35); display:flex; align-items:center;
+                justify-content:center; font-size:64px; }
+  .hero .m2 { margin-top:34px; background:rgba(255,255,255,.25); }
+  .hero .m3 { margin-top:12px; background:rgba(245,158,11,.35); border-color:rgba(245,158,11,.6); }
+
+  /* Chips de categorías destacadas */
+  .chips { margin:0 40px 24px; display:flex; gap:12px; }
+  .chip { background:#fff; border:1px solid #e2e8f0; border-radius:999px; padding:10px 18px;
+          font-size:14px; color:#334155; display:flex; align-items:center; gap:8px; cursor:pointer; }
+  .chip:hover { border-color:#2563eb; color:#2563eb; }
+
+  /* Sección de productos */
+  .section-title { margin:8px 40px 16px; display:flex; justify-content:space-between; align-items:end; }
+  .section-title h2 { font-size:22px; }
+  .section-title a { color:#2563eb; font-size:14px; text-decoration:none; }
+  .grid { margin:0 40px 32px; display:grid; grid-template-columns:repeat(4,1fr); gap:20px; }
+  .card { background:#fff; border:1px solid #e2e8f0; border-radius:14px; overflow:hidden;
+          display:flex; flex-direction:column; }
+  .card .thumb { height:150px; display:flex; align-items:center; justify-content:center; font-size:64px; }
+  .t1 { background:#e0f2fe; } .t2 { background:#ede9fe; } .t3 { background:#dcfce7; }
+  .t4 { background:#fef9c3; } .t5 { background:#fee2e2; } .t6 { background:#f1f5f9; }
+  .t7 { background:#fce7f3; } .t8 { background:#e0e7ff; }
+  .card .body { padding:14px 16px 18px; display:flex; flex-direction:column; gap:6px; flex:1; }
+  .card .cat { font-size:12px; color:#64748b; text-transform:uppercase; letter-spacing:.5px; }
+  .card h3 { font-size:15px; font-weight:600; }
+  .card .stars { font-size:12px; color:#f59e0b; }
+  .card .stars span { color:#94a3b8; }
+  .card .price-row { margin-top:auto; display:flex; align-items:center; gap:8px; }
+  .card .price { font-size:18px; font-weight:800; color:#0f172a; }
+  .card .old { font-size:13px; color:#94a3b8; text-decoration:line-through; }
+  .card .badge { background:#dcfce7; color:#16a34a; font-size:11px; font-weight:700;
+                 border-radius:6px; padding:2px 6px; }
+  .card button { margin-top:10px; background:#2563eb; color:#fff; border:none; border-radius:8px;
+                 padding:10px; font-size:14px; font-weight:600; cursor:pointer; }
+  .card button:hover { background:#1d4ed8; }
+
+  /* Franja de beneficios */
+  .benefits { margin:0 40px 32px; background:#fff; border:1px solid #e2e8f0; border-radius:14px;
+             display:flex; justify-content:space-around; padding:20px 0; }
+  .benefit { text-align:center; font-size:14px; color:#334155; }
+  .benefit .ico { font-size:26px; display:block; margin-bottom:6px; }
+
+  /* Boletín */
+  .newsletter { margin:0 40px 32px; background:#0f172a; color:#fff; border-radius:14px;
+               padding:32px; text-align:center; }
+  .newsletter h2 { font-size:22px; margin-bottom:8px; }
+  .newsletter p { color:#94a3b8; font-size:14px; margin-bottom:18px; }
+  .newsletter .row { display:flex; justify-content:center; gap:10px; }
+  .newsletter input { width:340px; border:none; border-radius:8px; padding:12px 14px; font-size:14px; }
+  .newsletter button { background:#f59e0b; color:#0f172a; font-weight:700; border:none;
+                       border-radius:8px; padding:12px 22px; cursor:pointer; }
+
+  /* Pie de página */
+  .footer { background:#1e293b; color:#94a3b8; padding:36px 40px 20px; font-size:13px; }
+  .footer .cols { display:flex; gap:80px; margin-bottom:24px; }
+  .footer h4 { color:#fff; font-size:14px; margin-bottom:10px; }
+  .footer a { color:#94a3b8; text-decoration:none; display:block; margin-bottom:6px; }
+  .footer .copy { border-top:1px solid #334155; padding-top:14px; text-align:center; }
+</style>
+</head>
+<body>
+
+  <div class="promo">🚚 <b>Envío gratis</b> en compras mayores a $150 · <b>3 cuotas sin interés</b> · Devoluciones en 30 días</div>
+
+  <div class="header">
+    <div class="logo">⚡ Tech<span>Store</span></div>
+    <div class="search">
+      <input placeholder="¿Qué estás buscando? Ej: audífonos, teclados...">
+      <button>🔍 Buscar</button>
+    </div>
+    <div class="header-icons">
+      <div>👤 Mi cuenta</div>
+      <div>♡ Favoritos</div>
+      <div class="cart">🛒 Carrito <i>3</i></div>
+    </div>
+  </div>
+
+  <nav class="nav">
+    <a class="active" href="#">Inicio</a>
+    <a href="#">Computadoras</a>
+    <a href="#">Consolas</a>
+    <a href="#">Celulares</a>
+    <a href="#">Audio</a>
+    <a href="#">Gaming</a>
+    <a href="#">Accesorios</a>
+    <a href="#">Ofertas 🔥</a>
+  </nav>
+
+  <section class="hero">
+    <div>
+      <h1>La tecnología que te<br>acompaña cada día</h1>
+      <p>Descubre los mejores audífonos, teclados y consolas con precios que no se repiten. Novedades cada semana.</p>
+      <button class="cta">Ver ofertas →</button>
+    </div>
+    <div class="hero-art"><div class="mock">🎧</div><div class="mock m2">⌨️</div><div class="mock m3">🖥️</div></div>
+  </section>
+
+  <div class="chips">
+    <div class="chip">🎧 Audífonos</div>
+    <div class="chip">⌨️ Teclados</div>
+    <div class="chip">🖱️ Mouse</div>
+    <div class="chip">🎮 Consolas</div>
+    <div class="chip">📱 Celulares</div>
+    <div class="chip">🔊 Parlantes</div>
+    <div class="chip">💡 Smart Home</div>
+  </div>
+
+  <div class="section-title">
+    <h2>Productos destacados</h2>
+    <a href="#">Ver todos →</a>
+  </div>
+
+  <div class="grid">
+    <div class="card"><div class="thumb t1">🎧</div><div class="body">
+      <div class="cat">Audio</div><h3>Audífonos Bluetooth Pro</h3>
+      <div class="stars">★★★★★ <span>(128)</span></div>
+      <div class="price-row"><div class="price">$89</div><div class="old">$120</div><div class="badge">-25%</div></div>
+      <button>Agregar al carrito</button></div></div>
+
+    <div class="card"><div class="thumb t2">⌨️</div><div class="body">
+      <div class="cat">Gaming</div><h3>Teclado Mecánico RGB</h3>
+      <div class="stars">★★★★☆ <span>(86)</span></div>
+      <div class="price-row"><div class="price">$65</div></div>
+      <button>Agregar al carrito</button></div></div>
+
+    <div class="card"><div class="thumb t3">🖱️</div><div class="body">
+      <div class="cat">Gaming</div><h3>Mouse Inalámbrico Gamer</h3>
+      <div class="stars">★★★★★ <span>(210)</span></div>
+      <div class="price-row"><div class="price">$39</div><div class="badge">Nuevo</div></div>
+      <button>Agregar al carrito</button></div></div>
+
+    <div class="card"><div class="thumb t4">🖥️</div><div class="body">
+      <div class="cat">Computadoras</div><h3>Monitor 27" 144Hz</h3>
+      <div class="stars">★★★★☆ <span>(54)</span></div>
+      <div class="price-row"><div class="price">$199</div><div class="old">$249</div><div class="badge">-20%</div></div>
+      <button>Agregar al carrito</button></div></div>
+
+    <div class="card"><div class="thumb t5">🎮</div><div class="body">
+      <div class="cat">Consolas</div><h3>Control Pro Inalámbrico</h3>
+      <div class="stars">★★★★★ <span>(301)</span></div>
+      <div class="price-row"><div class="price">$45</div></div>
+      <button>Agregar al carrito</button></div></div>
+
+    <div class="card"><div class="thumb t6">📱</div><div class="body">
+      <div class="cat">Celulares</div><h3>Funda Protectora Crystal</h3>
+      <div class="stars">★★★★☆ <span>(77)</span></div>
+      <div class="price-row"><div class="price">$12</div></div>
+      <button>Agregar al carrito</button></div></div>
+
+    <div class="card"><div class="thumb t7">🔊</div><div class="body">
+      <div class="cat">Audio</div><h3>Parlante Bluetooth Bass+</h3>
+      <div class="stars">★★★★★ <span>(143)</span></div>
+      <div class="price-row"><div class="price">$59</div><div class="old">$75</div><div class="badge">-21%</div></div>
+      <button>Agregar al carrito</button></div></div>
+
+    <div class="card"><div class="thumb t8">💡</div><div class="body">
+      <div class="cat">Smart Home</div><h3>Foco Inteligente WiFi</h3>
+      <div class="stars">★★★★☆ <span>(39)</span></div>
+      <div class="price-row"><div class="price">$19</div><div class="badge">Nuevo</div></div>
+      <button>Agregar al carrito</button></div></div>
+  </div>
+
+  <div class="benefits">
+    <div class="benefit"><span class="ico">🚚</span>Envío express<br>en 24-48 h</div>
+    <div class="benefit"><span class="ico">🔒</span>Pago 100%<br>seguro</div>
+    <div class="benefit"><span class="ico">↩️</span>Devoluciones<br>gratuitas</div>
+    <div class="benefit"><span class="ico">🛡️</span>Garantía<br>de 12 meses</div>
+  </div>
+
+  <div class="newsletter">
+    <h2>📬 Suscríbete y recibe un 10% en tu primera compra</h2>
+    <p>Entérate antes que nadie de los lanzamientos y ofertas relámpago.</p>
+    <div class="row"><input placeholder="tucorreo@ejemplo.com"><button>Suscribirme</button></div>
+  </div>
+
+  <footer class="footer">
+    <div class="cols">
+      <div><h4>⚡ TechStore</h4><p>Tu tienda de tecnología<br>de confianza.</p></div>
+      <div><h4>Tienda</h4><a href="#">Todos los productos</a><a href="#">Ofertas</a><a href="#">Novedades</a></div>
+      <div><h4>Ayuda</h4><a href="#">Preguntas frecuentes</a><a href="#">Envíos</a><a href="#">Devoluciones</a></div>
+      <div><h4>Contacto</h4><a href="#">📧 hola@techstore.com</a><a href="#">📞 +1 555 0100</a><a href="#">📍 Calle Tecnología 123</a></div>
+    </div>
+    <div class="copy">© 2026 TechStore · Proyecto educativo del curso COA · Precios ficticios</div>
+  </footer>
+
+</body>
+</html>

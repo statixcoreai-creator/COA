@@ -1,0 +1,767 @@
+# Pantalla principal de Tech Store (SOLO VISUAL, sin lógica todavía).
+#
+# Aquí vive TODA la interfaz: se construye con funciones privadas por secciones
+# (_promo_bar, _header, _hero, ...) y una única función pública,
+# build_home_screen(page), que es la única que usa main.py.
+#
+# La app tiene DOS temas (claro y oscuro). El estado guardado en `state` dice
+# cuál está activo. `render()` limpia la pantalla y la vuelve a montar entera
+# con los colores del tema elegido, así que cambiar de tema es solo:
+#   1) cambiar state["mode"]  y  2) llamar a render() otra vez.
+# Los colores y las fuentes NO se escriben aquí: se leen de frontend/theme.py.
+# Los datos (productos, precios, textos) son ficticios: no hay búsqueda,
+# carrito, login ni base de datos. Eso llegará más adelante desde backend/.
+
+import flet as ft
+
+from frontend import theme as th
+
+
+# ---------------------------------------------------------------------------
+# Textos y datos ficticios de MUESTRA. Puedes cambiarlos aquí a mano.
+# ---------------------------------------------------------------------------
+
+# Barra superior de avisos (se conserva el texto del proyecto anterior).
+PROMO_TEXT = ("🎉 Ofertas de tecnología · Envío gratis en pedidos superiores "
+              "a 50 € · Devoluciones en 30 días")
+
+# Enlaces que se convierten en las píldoras de filtrado por categoría.
+NAV_LINKS = ["Portátiles", "Smartphones", "Audio", "Gaming", "Accesorios"]
+
+# Las 4 tarjetas "Bento" de métricas: (valor, etiqueta, línea secundaria).
+STATS = [
+    ("10K+", "USUARIOS", "Clientes activos"),
+    ("4.8★", "RATING", "Reseñas verificadas"),
+    ("36M", "GARANTÍA", "3 años de cobertura"),
+    ("24H", "ENVÍO", "Express asegurado"),
+]
+
+# 8 productos de muestra. `col` es cuántas de las 12 columnas ocupa la tarjeta
+# en escritorio (la primera fila es asimétrica: 6 + 3 + 3).
+PRODUCTS = [
+    {"name": "Portátil Zenith 14", "category": "Portátiles",
+     "specs": "M3 Max · 16GB · 512GB SSD", "price": "1.099 €",
+     "old_price": "1.299 €", "badge": "-15%", "rating": "4.8 (214)",
+     "icon": ft.Icons.LAPTOP_MAC, "col": 6},
+    {"name": "Smartphone Nova X", "category": "Smartphones",
+     "specs": "OLED 120Hz · 256GB", "price": "799 €",
+     "old_price": "899 €", "badge": "Nuevo", "rating": "4.7 (132)",
+     "icon": ft.Icons.SMARTPHONE, "col": 3},
+    {"name": "Auriculares ANC Pro", "category": "Audio",
+     "specs": "Cancelación de ruido · 40h", "price": "149 €",
+     "old_price": "199 €", "badge": "-25%", "rating": "4.9 (341)",
+     "icon": ft.Icons.HEADPHONES, "col": 3},
+    {"name": "Teclado Mecánico K8", "category": "Accesorios",
+     "specs": "Hot-swappable · Switches Brown", "price": "89 €",
+     "old_price": "", "badge": "", "rating": "4.6 (98)",
+     "icon": ft.Icons.KEYBOARD, "col": 3},
+    {"name": "Ratón Inalámbrico M3", "category": "Accesorios",
+     "specs": "Sensor 26K DPI · Ergonómico", "price": "39 €",
+     "old_price": "49 €", "badge": "-20%", "rating": "4.5 (76)",
+     "icon": ft.Icons.MOUSE, "col": 3},
+    {"name": "Altavoz Bluetooth Go", "category": "Audio",
+     "specs": "Resistente al agua · Audio 360°", "price": "59 €",
+     "old_price": "", "badge": "", "rating": "4.4 (210)",
+     "icon": ft.Icons.SPEAKER, "col": 3},
+    {"name": "Mando Pro Gamepad", "category": "Gaming",
+     "specs": "Gatillos Hall Effect · Inalámbrico", "price": "69 €",
+     "old_price": "79 €", "badge": "-13%", "rating": "4.8 (155)",
+     "icon": ft.Icons.SPORTS_ESPORTS, "col": 3},
+    {"name": "Monitor QHD 27\" 144Hz", "category": "Portátiles",
+     "specs": "QHD 144Hz · HDR 400", "price": "279 €",
+     "old_price": "329 €", "badge": "-15%", "rating": "4.7 (89)",
+     "icon": ft.Icons.MONITOR, "col": 3},
+]
+
+# Franja de garantías / ventajas: (título, descripción, icono).
+BENEFITS = [
+    ("Envío gratis", "En pedidos superiores a 50 €", ft.Icons.LOCAL_SHIPPING),
+    ("Devoluciones fáciles", "Tienes 30 días para cambiar de opinión", ft.Icons.REDEEM),
+    ("Pago cifrado", "Protección completa en cada transacción", ft.Icons.LOCK),
+    ("Soporte 24/7", "Estamos aquí para ayudarte siempre", ft.Icons.SUPPORT_AGENT),
+]
+
+# Columnas del pie de página: (título, [enlaces]).
+FOOTER_COLS = [
+    ("Tienda", ["Portátiles", "Smartphones", "Audio", "Gaming", "Ofertas"]),
+    ("Soporte", ["Centro de ayuda", "Envíos", "Devoluciones", "Garantía", "Contacto"]),
+    ("Compañía", ["Sobre nosotros", "Trabaja con nosotros", "Prensa", "Sostenibilidad"]),
+    ("Legal", ["Privacidad", "Términos", "Cookies", "Aviso legal"]),
+]
+
+
+# ---------------------------------------------------------------------------
+# Utilidades
+# ---------------------------------------------------------------------------
+
+def _full_width(content: ft.Control) -> ft.Container:
+    """Envuelve una sección para que aproveche el ancho disponible.
+
+    Con `th.MAX_WIDTH = None` no se pone ningún ancho: el `Column` raíz de la
+    página usa `STRETCH` y obliga a este contenedor a llegar de borde a borde.
+    Con `th.MAX_WIDTH` numérico, se limita y se centra.
+    """
+    if th.MAX_WIDTH is None:
+        return ft.Container(content=content)
+    return ft.Container(max_width=th.MAX_WIDTH, alignment=ft.Alignment.CENTER,
+                        content=content)
+
+
+def _section(content: ft.Control, top: int = 24, bottom: int = 24) -> ft.Container:
+    """Sección a ancho completo con margen lateral."""
+    return ft.Container(
+        padding=ft.Padding(th.CONTENT_PADDING, top, th.CONTENT_PADDING, bottom),
+        content=_full_width(content),
+    )
+
+
+def _category_counts() -> dict[str, int]:
+    """Cuántos productos hay por categoría (para el contador de las píldoras)."""
+    counts = {link: 0 for link in NAV_LINKS}
+    for p in PRODUCTS:
+        counts[p["category"]] = counts.get(p["category"], 0) + 1
+    return counts
+
+
+# ---------------------------------------------------------------------------
+# Piezas sueltas (solo maquetan; no toman decisiones de negocio)
+# ---------------------------------------------------------------------------
+
+def _pill(t: dict[str, str], label: str, count: int | None,
+          selected: bool, on_click) -> ft.Container:
+    """Píldora de categoría con contador monoespaciado entre corchetes."""
+    return ft.Container(
+        bgcolor=t["accent_bg"] if selected else t["bg_surface"],
+        border=ft.Border.all(1, t["accent_bg"] if selected else t["border"]),
+        border_radius=20,
+        padding=ft.Padding(14, 8, 14, 8),
+        ink=True,
+        on_click=on_click,
+        content=ft.Row(
+            spacing=6,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            controls=[
+                ft.Text(label, size=13,
+                        weight=ft.FontWeight.W_600 if selected else ft.FontWeight.W_500,
+                        font_family=th.FONT_UI_SEMI if selected else th.FONT_UI,
+                        color=t["accent_fg"] if selected else t["text_primary"]),
+                ft.Text(f"[{count}]" if count is not None else "", size=10,
+                        font_family=th.FONT_MONO,
+                        color=t["accent_fg"] if selected else t["text_secondary"],
+                        visible=count is not None),
+            ],
+        ),
+    )
+
+
+def _stat_card(t: dict[str, str], value: str, label: str, sub: str) -> ft.Container:
+    """Tarjeta de métrica (10K+, 4.8★, ...) dentro de la fila Bento."""
+    return ft.Container(
+        col={"xs": 6, "md": 3},
+        bgcolor=t["bg_surface"],
+        border=ft.Border.all(1, t["border"]),
+        border_radius=12,
+        padding=16,
+        content=ft.Column(
+            spacing=4,
+            controls=[
+                ft.Text(value, size=22, weight=ft.FontWeight.BOLD,
+                        font_family=th.FONT_MONO_BOLD, color=t["text_primary"]),
+                ft.Text(label, size=12, weight=ft.FontWeight.W_600,
+                        font_family=th.FONT_UI_MED, color=t["text_primary"]),
+                ft.Text(sub, size=11, font_family=th.FONT_UI, color=t["text_secondary"]),
+            ],
+        ),
+    )
+
+
+def _product_card(t: dict[str, str], item: dict) -> ft.Container:
+    """Tarjeta de producto: título+specs, badge, icono, precio y botón `+`."""
+    return ft.Container(
+        col={"xs": 12, "sm": 6, "md": item["col"]},
+        bgcolor=t["bg_surface"],
+        border=ft.Border.all(1, t["border"]),
+        border_radius=14,
+        padding=16,
+        content=ft.Column(
+            spacing=12,
+            controls=[
+                ft.Row(
+                    alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                    vertical_alignment=ft.CrossAxisAlignment.START,
+                    controls=[
+                        ft.Column(
+                            spacing=2,
+                            expand=True,
+                            controls=[
+                                ft.Text(item["name"], size=15,
+                                        weight=ft.FontWeight.W_600,
+                                        font_family=th.FONT_UI_SEMI,
+                                        color=t["text_primary"],
+                                        max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
+                                ft.Text(item["specs"], size=11, font_family=th.FONT_MONO,
+                                        color=t["text_secondary"],
+                                        max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
+                            ],
+                        ),
+                        ft.Container(
+                            visible=bool(item["badge"]),
+                            bgcolor=t["accent_bg"],
+                            padding=ft.Padding(8, 3, 8, 3),
+                            border_radius=6,
+                            content=ft.Text(item["badge"] or "", size=10,
+                                            weight=ft.FontWeight.BOLD,
+                                            font_family=th.FONT_MONO_BOLD,
+                                            color=t["accent_fg"]),
+                        ),
+                    ],
+                ),
+                ft.Container(
+                    height=th.CARD_THUMB_HEIGHT,
+                    bgcolor=t["bg_subtle"],
+                    border=ft.Border.all(1, t["border"]),
+                    border_radius=12,
+                    alignment=ft.Alignment.CENTER,
+                    content=ft.Icon(item["icon"], size=56, color=t["text_secondary"]),
+                ),
+                ft.Row(
+                    spacing=4,
+                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                    controls=[
+                        ft.Icon(ft.Icons.STAR, size=13, color=t["alert"]),
+                        ft.Text(item["rating"], size=11, font_family=th.FONT_MONO,
+                                color=t["text_secondary"]),
+                    ],
+                ),
+                ft.Row(
+                    alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                    controls=[
+                        ft.Row(
+                            spacing=8,
+                            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                            controls=[
+                                ft.Text(item["price"], size=16, weight=ft.FontWeight.BOLD,
+                                        font_family=th.FONT_MONO_BOLD,
+                                        color=t["text_primary"]),
+                                ft.Text(item["old_price"] or "", size=12,
+                                        font_family=th.FONT_MONO,
+                                        color=t["text_secondary"],
+                                        visible=bool(item["old_price"]),
+                                        style=ft.TextStyle(
+                                            decoration=ft.TextDecoration.LINE_THROUGH)),
+                            ],
+                        ),
+                        # Botón circular minimalista (34x34) en vez del botón azul grande.
+                        ft.Container(
+                            width=34, height=34, border_radius=17,
+                            bgcolor=t["accent_bg"],
+                            alignment=ft.Alignment.CENTER,
+                            ink=True,
+                            on_click=lambda e, name=item["name"]: print(f"Añadido: {name}"),
+                            content=ft.Icon(ft.Icons.ADD, size=18, color=t["accent_fg"]),
+                        ),
+                    ],
+                ),
+            ],
+        ),
+    )
+
+
+def _catalogue_tile(t: dict[str, str]) -> ft.Container:
+    """Casilla Bento de cierre: lleva al catálogo completo (sin lógica real)."""
+    return ft.Container(
+        col={"xs": 12, "sm": 6, "md": 6},
+        bgcolor=t["bg_subtle"],
+        border=ft.Border.all(1, t["border"]),
+        border_radius=14,
+        padding=16,
+        alignment=ft.Alignment.CENTER,
+        ink=True,
+        on_click=lambda e: print("Ver catálogo completo"),
+        content=ft.Row(
+            spacing=10,
+            alignment=ft.MainAxisAlignment.CENTER,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            controls=[
+                ft.Text("Ver todo el catálogo", size=15, weight=ft.FontWeight.W_600,
+                        font_family=th.FONT_UI_SEMI, color=t["text_primary"]),
+                ft.Icon(ft.Icons.ARROW_FORWARD, size=18, color=t["alert"]),
+            ],
+        ),
+    )
+
+
+def _benefit_item(t: dict[str, str], title: str, desc: str, icon: str) -> ft.Container:
+    return ft.Container(
+        col={"xs": 12, "sm": 6, "md": 3},
+        content=ft.Row(
+            spacing=12,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            controls=[
+                ft.Icon(icon, size=26, color=t["alert"]),
+                ft.Column(
+                    spacing=2,
+                    expand=True,
+                    controls=[
+                        ft.Text(title, size=13, weight=ft.FontWeight.W_600,
+                                font_family=th.FONT_UI_SEMI, color=t["text_primary"]),
+                        ft.Text(desc, size=11, font_family=th.FONT_UI,
+                                color=t["text_secondary"]),
+                    ],
+                ),
+            ],
+        ),
+    )
+
+
+def _hero_tile(t: dict[str, str], icon: str, w: int, h: int,
+               border_color: str | None = None) -> ft.Container:
+    """Casilla decorativa del hero (solo adorno, sin función real)."""
+    return ft.Container(
+        width=w, height=h,
+        bgcolor=t["bg_subtle"],
+        border=ft.Border.all(1, border_color or t["border"]),
+        border_radius=12,
+        alignment=ft.Alignment.CENTER,
+        content=ft.Icon(icon, size=32, color=t["text_secondary"]),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Secciones de la pantalla
+# ---------------------------------------------------------------------------
+
+def _promo_bar(t: dict[str, str]) -> ft.Container:
+    """Barra finísima de avisos: fondo sutil, texto monoespaciado."""
+    return ft.Container(
+        bgcolor=t["bg_subtle"],
+        border=ft.Border(bottom=ft.BorderSide(1, t["border"])),
+        padding=ft.Padding(16, 7, 16, 7),
+        alignment=ft.Alignment.CENTER,
+        content=ft.Text(
+            PROMO_TEXT, size=11, font_family=th.FONT_MONO,
+            color=t["text_secondary"], text_align=ft.TextAlign.CENTER),
+    )
+
+
+def _header(t: dict[str, str], state: dict, toggle_theme) -> ft.Container:
+    """Header UNIFICADO: logo + buscador + píldora de ofertas + iconos + tema."""
+    # En móvil (xs) cada bloque va en fila completa: la fila de iconos es más
+    # ancha que media rejilla y, si se deja en 6/12, desborda el margen derecho.
+    logo = ft.Row(
+        col={"xs": 12, "sm": 6, "lg": 3},
+        spacing=8,
+        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        controls=[
+            ft.Icon(ft.Icons.MEMORY, size=24, color=t["text_primary"]),
+            ft.Text("Tech Store", size=18, weight=ft.FontWeight.W_800,
+                    font_family=th.FONT_UI_BLACK, color=t["text_primary"], no_wrap=True),
+        ],
+    )
+
+    search = ft.TextField(
+        col={"xs": 12, "sm": 6, "lg": 4},
+        hint_text="¿Qué estás buscando?",
+        prefix_icon=ft.Icons.SEARCH,
+        filled=True,
+        fill_color=t["bg_subtle"],
+        border=ft.NoInputBorder(),
+        border_radius=10,
+        dense=True,
+        height=40,
+        color=t["text_primary"],
+        hint_style=ft.TextStyle(color=t["text_secondary"], font_family=th.FONT_UI),
+        content_padding=ft.Padding(12, 8, 12, 8),
+    )
+
+    # Píldora OUTLINE (borde fino + punto ámbar) en lugar del botón amarillo.
+    offers_pill = ft.Container(
+        border=ft.Border.all(1, t["alert"]),
+        border_radius=20,
+        padding=ft.Padding(10, 5, 10, 5),
+        content=ft.Row(
+            spacing=6,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            controls=[
+                ft.Container(width=7, height=7, border_radius=4, bgcolor=t["alert"]),
+                ft.Text("OFERTAS FLASH", size=10, weight=ft.FontWeight.BOLD,
+                        font_family=th.FONT_MONO_BOLD, color=t["alert"], no_wrap=True),
+            ],
+        ),
+    )
+
+    icons = ft.Row(
+        col={"xs": 12, "sm": 6, "lg": 5},
+        spacing=2,
+        alignment=ft.MainAxisAlignment.END,
+        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        wrap=True,
+        run_spacing=4,
+        controls=[
+            offers_pill,
+            ft.IconButton(
+                icon=(ft.Icons.LIGHT_MODE_OUTLINED if state["mode"] == "dark"
+                      else ft.Icons.DARK_MODE_OUTLINED),
+                icon_color=t["text_primary"],
+                hover_color=t["bg_subtle"],
+                tooltip="Cambiar tema claro/oscuro",
+                on_click=toggle_theme,
+            ),
+            ft.IconButton(ft.Icons.PERSON_OUTLINED, icon_color=t["text_primary"],
+                          hover_color=t["bg_subtle"], tooltip="Mi cuenta"),
+            ft.IconButton(ft.Icons.FAVORITE_BORDER, icon_color=t["text_primary"],
+                          hover_color=t["bg_subtle"], tooltip="Favoritos"),
+            ft.Container(
+                badge=ft.Badge(label="3", bgcolor=t["accent_bg"],
+                               text_color=t["accent_fg"], small_size=14, large_size=14,
+                               padding=ft.Padding(4, 0, 4, 0)),
+                content=ft.IconButton(ft.Icons.SHOPPING_BAG_OUTLINED,
+                                      icon_color=t["text_primary"],
+                                      hover_color=t["bg_subtle"], tooltip="Carrito"),
+            ),
+        ],
+    )
+
+    return ft.Container(
+        bgcolor=t["bg_surface"],
+        border=ft.Border(bottom=ft.BorderSide(1, t["border"])),
+        content=_full_width(
+            ft.Container(
+                padding=ft.Padding(th.CONTENT_PADDING, 12, th.CONTENT_PADDING, 12),
+                content=ft.ResponsiveRow(spacing=14, run_spacing=10,
+                                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                                         controls=[logo, search, icons]),
+            )
+        ),
+    )
+
+
+def _hero(t: dict[str, str]) -> ft.Container:
+    """Banner con degradado metálico sutil y bordes finos (1px)."""
+    left = ft.Column(
+        col={"xs": 12, "md": 6},
+        spacing=14,
+        controls=[
+            ft.Container(
+                border=ft.Border.all(1, t["alert"]),
+                border_radius=20,
+                padding=ft.Padding(12, 5, 12, 5),
+                content=ft.Text("NUEVA COLECCIÓN · HASTA -40%", size=10,
+                                weight=ft.FontWeight.BOLD, font_family=th.FONT_MONO_BOLD,
+                                color=t["alert"], no_wrap=True),
+            ),
+            ft.Text("La tecnología que te acompaña cada día", size=34,
+                    weight=ft.FontWeight.W_800, font_family=th.FONT_UI_BLACK,
+                    color=t["text_primary"]),
+            ft.Text("Hardware de precisión con garantía oficial, envío gratis y "
+                    "devoluciones en 30 días.", size=14, font_family=th.FONT_UI,
+                    color=t["text_secondary"]),
+            ft.Row(
+                spacing=12, wrap=True, run_spacing=10,
+                controls=[
+                    ft.Button(
+                        content=ft.Text("Explorar catálogo", no_wrap=True,
+                                        weight=ft.FontWeight.W_600,
+                                        font_family=th.FONT_UI_SEMI),
+                        height=44,
+                        style=ft.ButtonStyle(
+                            bgcolor=t["accent_bg"], color=t["accent_fg"],
+                            shape=ft.RoundedRectangleBorder(radius=10),
+                            padding=ft.Padding.symmetric(horizontal=22, vertical=0))),
+                    ft.OutlinedButton(
+                        content=ft.Text("Ofertas de la semana", no_wrap=True,
+                                        weight=ft.FontWeight.W_600,
+                                        font_family=th.FONT_UI_SEMI),
+                        height=44,
+                        style=ft.ButtonStyle(
+                            side=ft.BorderSide(1, t["border"]), color=t["text_primary"],
+                            shape=ft.RoundedRectangleBorder(radius=10),
+                            padding=ft.Padding.symmetric(horizontal=20, vertical=0))),
+                ],
+            ),
+            ft.Text("ENVÍO 24 H · GARANTÍA 3 AÑOS · DEVOLUCIÓN 30 DÍAS", size=11,
+                    font_family=th.FONT_MONO, color=t["text_secondary"]),
+        ],
+    )
+
+    # Casillas decorativas (adorno puro, sin función real).
+    right = ft.Row(
+        col={"xs": 12, "md": 6},
+        alignment=ft.MainAxisAlignment.CENTER,
+        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        spacing=14,
+        controls=[
+            ft.Column(spacing=14, controls=[
+                _hero_tile(t, ft.Icons.LAPTOP_MAC, 170, 120),
+                _hero_tile(t, ft.Icons.KEYBOARD, 170, 90),
+            ]),
+            ft.Column(spacing=14, controls=[
+                _hero_tile(t, ft.Icons.SMARTPHONE, 130, 150),
+                _hero_tile(t, ft.Icons.HEADPHONES, 130, 100, t["alert"]),
+            ]),
+        ],
+    )
+
+    return _section(
+        ft.Container(
+            min_height=360,
+            bgcolor=t["bg_surface"],
+            gradient=ft.LinearGradient(
+                colors=[t["bg_surface"], t["bg_subtle"]],
+                begin=ft.Alignment.TOP_LEFT, end=ft.Alignment.BOTTOM_RIGHT),
+            border=ft.Border.all(1, t["border"]),
+            border_radius=16,
+            padding=ft.Padding(32, 30, 32, 30),
+            content=ft.ResponsiveRow(spacing=40, run_spacing=24,
+                                     vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                                     controls=[left, right]),
+        ),
+        top=28, bottom=28,
+    )
+
+
+def _stats(t: dict[str, str]) -> ft.Container:
+    """Las métricas FUERA del banner, en 4 tarjetas Bento independientes."""
+    return _section(
+        ft.ResponsiveRow(
+            columns=12, spacing=12, run_spacing=12,
+            controls=[_stat_card(t, v, l, s) for v, l, s in STATS]),
+        top=0, bottom=28,
+    )
+
+
+def _categories(t: dict[str, str], state: dict, select_cat) -> ft.Container:
+    """Filtros: píldoras limpias con contador monoespaciado tipo [24]."""
+    counts = _category_counts()
+    pills = [_pill(t, "Todo", len(PRODUCTS), state["cat"] == 0, select_cat(0))]
+    for i, link in enumerate(NAV_LINKS, start=1):
+        pills.append(_pill(t, link, counts.get(link, 0), state["cat"] == i,
+                           select_cat(i)))
+    return _section(
+        ft.Row(spacing=10, wrap=True, run_spacing=10,
+               vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=pills),
+        top=0, bottom=28,
+    )
+
+
+def _products(t: dict[str, str]) -> ft.Container:
+    """Encabezado de sección + rejilla Bento de productos (6+3+3 y luego 3)."""
+    header = ft.Row(
+        alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        wrap=True, run_spacing=8,
+        controls=[
+            ft.Column(spacing=2, controls=[
+                ft.Text("Productos destacados", size=24, weight=ft.FontWeight.W_800,
+                        font_family=th.FONT_UI_BLACK, color=t["text_primary"]),
+                ft.Text("Lo más vendido de esta semana", size=13, font_family=th.FONT_UI,
+                        color=t["text_secondary"])]),
+            ft.Row(spacing=4, vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                   controls=[
+                       ft.Text("Ver todo", size=13, weight=ft.FontWeight.W_600,
+                               font_family=th.FONT_UI_SEMI, color=t["alert"]),
+                       ft.Icon(ft.Icons.CHEVRON_RIGHT, size=16, color=t["alert"])]),
+        ],
+    )
+    grid = ft.ResponsiveRow(
+        columns=12, spacing=14, run_spacing=14,
+        controls=[_product_card(t, p) for p in PRODUCTS] + [_catalogue_tile(t)])
+    return _section(ft.Column(spacing=20, controls=[header, grid]),
+                    top=0, bottom=28)
+
+
+def _benefits(t: dict[str, str]) -> ft.Container:
+    """Franja de garantías en una sola superficie con bordes finos."""
+    return _section(
+        ft.Container(
+            bgcolor=t["bg_surface"],
+            border=ft.Border.all(1, t["border"]),
+            border_radius=14,
+            padding=ft.Padding(24, 18, 24, 18),
+            content=ft.ResponsiveRow(
+                columns=12, spacing=20, run_spacing=16,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                controls=[_benefit_item(t, title, desc, icon)
+                          for title, desc, icon in BENEFITS]),
+        ),
+        top=0, bottom=28,
+    )
+
+
+def _newsletter(t: dict[str, str]) -> ft.Container:
+    """Boletín: campo y botón EN UNA SOLA FILA, sin partir el texto del botón."""
+    left = ft.Column(
+        col={"xs": 12, "md": 6},
+        spacing=6,
+        controls=[
+            ft.Text("Boletín de ofertas", size=22, weight=ft.FontWeight.W_800,
+                    font_family=th.FONT_UI_BLACK, color=t["text_primary"]),
+            ft.Text("Recibe un 10% de descuento en tu primer pedido y entérate antes "
+                    "que nadie de las novedades.", size=13, font_family=th.FONT_UI,
+                    color=t["text_secondary"]),
+        ],
+    )
+    form = ft.Row(
+        col={"xs": 12, "md": 6},
+        spacing=10, wrap=True, run_spacing=10,
+        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        controls=[
+            ft.TextField(
+                hint_text="tu@email.com",
+                expand_loose=True,
+                filled=True,
+                fill_color=t["bg_subtle"],
+                border=ft.NoInputBorder(),
+                border_radius=10,
+                dense=True,
+                height=44,
+                color=t["text_primary"],
+                hint_style=ft.TextStyle(color=t["text_secondary"], font_family=th.FONT_UI),
+                content_padding=ft.Padding(14, 10, 14, 10),
+            ),
+            ft.Button(
+                content=ft.Text("Suscribirme", no_wrap=True, weight=ft.FontWeight.W_600,
+                                font_family=th.FONT_UI_SEMI),
+                height=44,
+                style=ft.ButtonStyle(
+                    bgcolor=t["accent_bg"], color=t["accent_fg"],
+                    shape=ft.RoundedRectangleBorder(radius=10),
+                    padding=ft.Padding.symmetric(horizontal=22, vertical=0))),
+        ],
+    )
+    return _section(
+        ft.Container(
+            bgcolor=t["bg_surface"],
+            border=ft.Border.all(1, t["border"]),
+            border_radius=16,
+            padding=ft.Padding(32, 28, 32, 28),
+            content=ft.ResponsiveRow(spacing=24, run_spacing=16,
+                                     vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                                     controls=[left, form]),
+        ),
+        top=0, bottom=32,
+    )
+
+
+def _footer(t: dict[str, str]) -> ft.Container:
+    """Pie de página: marca + 4 columnas de enlaces + línea legal."""
+    brand = ft.Column(
+        col={"xs": 12, "md": 4},
+        spacing=8,
+        controls=[
+            ft.Row(spacing=8, vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                   controls=[
+                       ft.Icon(ft.Icons.MEMORY, size=22, color=t["text_primary"]),
+                       ft.Text("Tech Store", size=18, weight=ft.FontWeight.W_800,
+                               font_family=th.FONT_UI_BLACK, color=t["text_primary"])]),
+            ft.Text("Tu tienda de tecnología de confianza. Precios claros, envío "
+                    "rápido y garantía oficial en todos nuestros productos.",
+                    size=12, font_family=th.FONT_UI, color=t["text_secondary"],
+                    max_lines=3),
+        ])
+    cols = [
+        ft.Column(
+            col={"xs": 6, "md": 2},
+            spacing=6,
+            controls=[
+                ft.Text(title, size=13, weight=ft.FontWeight.W_700,
+                        font_family=th.FONT_UI_BOLD, color=t["text_primary"]),
+                *[ft.Text(item, size=12, font_family=th.FONT_UI, color=t["text_secondary"])
+                  for item in items]])
+        for title, items in FOOTER_COLS
+    ]
+    bottom = ft.Row(
+        alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        wrap=True, run_spacing=8,
+        controls=[
+            ft.Text("© 2026 Tech Store. Precision Tech Retail.", size=11,
+                    font_family=th.FONT_MONO, color=t["text_secondary"]),
+            ft.Row(spacing=16, controls=[
+                ft.Text("Privacidad", size=11, font_family=th.FONT_UI,
+                        color=t["text_secondary"]),
+                ft.Text("Términos", size=11, font_family=th.FONT_UI,
+                        color=t["text_secondary"]),
+                ft.Text("Cookies", size=11, font_family=th.FONT_UI,
+                        color=t["text_secondary"])]),
+        ],
+    )
+    return ft.Container(
+        bgcolor=t["bg_subtle"],
+        border=ft.Border(top=ft.BorderSide(1, t["border"])),
+        padding=ft.Padding(th.CONTENT_PADDING, 36, th.CONTENT_PADDING, 20),
+        content=ft.Column(spacing=24, controls=[
+            _full_width(ft.ResponsiveRow(spacing=30, run_spacing=20,
+                                         vertical_alignment=ft.CrossAxisAlignment.START,
+                                         controls=[brand, *cols])),
+            _full_width(bottom),
+        ]),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Ensamblado final de la pantalla
+# ---------------------------------------------------------------------------
+
+def build_home_screen(page: ft.Page) -> None:
+    """Monta la pantalla principal de Tech Store (solo diseño, sin lógica)."""
+    page.title = "Tech Store — Precision Tech Retail"
+
+    # Estado de la interfaz: qué tema está activo y qué píldora está elegida.
+    state = {"mode": "dark", "cat": 0}
+
+    def toggle_theme(e: ft.ControlEvent) -> None:
+        state["mode"] = "light" if state["mode"] == "dark" else "dark"
+        render()
+
+    def select_cat(index: int):
+        """Devuelve el manejador para una píldora concreta (cero, uno, dos...)."""
+        def handler(e: ft.ControlEvent) -> None:
+            state["cat"] = index
+            render()
+        return handler
+
+    def render() -> None:
+        """Vuelve a construir TODA la pantalla con los colores del tema activo."""
+        t = th.THEMES[state["mode"]]
+        page.theme_mode = (ft.ThemeMode.DARK if state["mode"] == "dark"
+                           else ft.ThemeMode.LIGHT)
+        page.bgcolor = t["bg_main"]
+        page.controls.clear()
+        # STRETCH hace que cada sección reciba el ancho completo de la ventana.
+        # Sin él, el Column deja que sus hijos se encogen a su ancho intrínseco
+        # y todo queda pegado a la izquierda (con MAX_WIDTH numérico, en
+        # cambio, se centra el bloque de ancho limitado).
+        page.add(
+            ft.Column(
+                expand=True,
+                scroll=ft.ScrollMode.AUTO,
+                spacing=0,
+                horizontal_alignment=(ft.CrossAxisAlignment.CENTER
+                                     if th.MAX_WIDTH is not None
+                                     else ft.CrossAxisAlignment.STRETCH),
+                controls=[
+                    _promo_bar(t),
+                    _header(t, state, toggle_theme),
+                    _hero(t),
+                    _stats(t),
+                    _categories(t, state, select_cat),
+                    _products(t),
+                    _benefits(t),
+                    _newsletter(t),
+                    _footer(t),
+                ],
+            )
+        )
+        page.update()
+
+    # El motor canvaskit de Flet 1.1.4 NO recalcula el layout al cambiar el ancho
+    # de la ventana: el lienzo se estira pero la rejilla se queda con el ancho
+    # antiguo. Avisamos a Flet con page.update() en cada redimensionado.
+    def _relayout_on_resize(e: ft.ControlEvent) -> None:
+        page.update()
+
+    page.on_resize = _relayout_on_resize
+
+    render()

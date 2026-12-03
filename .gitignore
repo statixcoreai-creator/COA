@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.pyc
+
+# Entorno virtual
+.venv/
+venv/
+
+# Variables de entorno (claves y datos privados)
+.env
+
+# Capturas y artefactos de verificación (no van al repositorio)
+.playwright-mcp/
+# Los PNG de la raíz son capturas sueltas; assets/images/ NO se ve afectado
+# porque el patrón empieza con "/" (solo mira la raíz del proyecto).
+/*.png
+
+# Estado local de `flet run` (la carpeta trae su propio .gitignore interno)
+.flet/
+
+# Ajustes locales del editor y del servidor MCP (rutas de esta máquina)
+.vscode/
+.mcp.json
+.github/
+
+# Apuntes del curso: material personal, no es código del proyecto.
+# README.md NO se ve afectado porque el patrón lista archivos concretos.
+COA_01_Prompt_Agente_Copilot.md
+COA_01_Prompt_Agente_Kilo_Code.md
+COA_02_Prompt_Contexto_Estudiante.md
+INSTRUCCIONES_REDISENO.md
+CODIGO_GUIA_FLET.md
