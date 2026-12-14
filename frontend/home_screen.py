@@ -9,12 +9,14 @@
 # con los colores del tema elegido, así que cambiar de tema es solo:
 #   1) cambiar state["mode"]  y  2) llamar a render() otra vez.
 # Los colores y las fuentes NO se escriben aquí: se leen de frontend/theme.py.
-# Los datos (productos, precios, textos) son ficticios: no hay búsqueda,
-# carrito, login ni base de datos. Eso llegará más adelante desde backend/.
+# Los productos viven en frontend/catalogo.py (CATALOGO_PRODUCTOS); el resto de
+# textos son ficticios: no hay búsqueda, carrito, login ni base de datos.
+# Eso llegará más adelante desde backend/.
 
 import flet as ft
 
 from frontend import theme as th
+from frontend.catalogo import CATALOGO_PRODUCTOS
 
 
 # ---------------------------------------------------------------------------
@@ -36,42 +38,6 @@ STATS = [
     ("24H", "ENVÍO", "Express asegurado"),
 ]
 
-# 8 productos de muestra. `col` es cuántas de las 12 columnas ocupa la tarjeta
-# en escritorio (la primera fila es asimétrica: 6 + 3 + 3).
-PRODUCTS = [
-    {"name": "Portátil Zenith 14", "category": "Portátiles",
-     "specs": "M3 Max · 16GB · 512GB SSD", "price": "1.099 €",
-     "old_price": "1.299 €", "badge": "-15%", "rating": "4.8 (214)",
-     "icon": ft.Icons.LAPTOP_MAC, "col": 6},
-    {"name": "Smartphone Nova X", "category": "Smartphones",
-     "specs": "OLED 120Hz · 256GB", "price": "799 €",
-     "old_price": "899 €", "badge": "Nuevo", "rating": "4.7 (132)",
-     "icon": ft.Icons.SMARTPHONE, "col": 3},
-    {"name": "Auriculares ANC Pro", "category": "Audio",
-     "specs": "Cancelación de ruido · 40h", "price": "149 €",
-     "old_price": "199 €", "badge": "-25%", "rating": "4.9 (341)",
-     "icon": ft.Icons.HEADPHONES, "col": 3},
-    {"name": "Teclado Mecánico K8", "category": "Accesorios",
-     "specs": "Hot-swappable · Switches Brown", "price": "89 €",
-     "old_price": "", "badge": "", "rating": "4.6 (98)",
-     "icon": ft.Icons.KEYBOARD, "col": 3},
-    {"name": "Ratón Inalámbrico M3", "category": "Accesorios",
-     "specs": "Sensor 26K DPI · Ergonómico", "price": "39 €",
-     "old_price": "49 €", "badge": "-20%", "rating": "4.5 (76)",
-     "icon": ft.Icons.MOUSE, "col": 3},
-    {"name": "Altavoz Bluetooth Go", "category": "Audio",
-     "specs": "Resistente al agua · Audio 360°", "price": "59 €",
-     "old_price": "", "badge": "", "rating": "4.4 (210)",
-     "icon": ft.Icons.SPEAKER, "col": 3},
-    {"name": "Mando Pro Gamepad", "category": "Gaming",
-     "specs": "Gatillos Hall Effect · Inalámbrico", "price": "69 €",
-     "old_price": "79 €", "badge": "-13%", "rating": "4.8 (155)",
-     "icon": ft.Icons.SPORTS_ESPORTS, "col": 3},
-    {"name": "Monitor QHD 27\" 144Hz", "category": "Portátiles",
-     "specs": "QHD 144Hz · HDR 400", "price": "279 €",
-     "old_price": "329 €", "badge": "-15%", "rating": "4.7 (89)",
-     "icon": ft.Icons.MONITOR, "col": 3},
-]
 
 # Franja de garantías / ventajas: (título, descripción, icono).
 BENEFITS = [
@@ -118,8 +84,8 @@ def _section(content: ft.Control, top: int = 24, bottom: int = 24) -> ft.Contain
 def _category_counts() -> dict[str, int]:
     """Cuántos productos hay por categoría (para el contador de las píldoras)."""
     counts = {link: 0 for link in NAV_LINKS}
-    for p in PRODUCTS:
-        counts[p["category"]] = counts.get(p["category"], 0) + 1
+    for p in CATALOGO_PRODUCTOS:
+        counts[p["categoria"]] = counts.get(p["categoria"], 0) + 1
     return counts
 
 
@@ -175,8 +141,37 @@ def _stat_card(t: dict[str, str], value: str, label: str, sub: str) -> ft.Contai
     )
 
 
+# ---------------------------------------------------------------------------
+# Utilidades de formato para el catálogo (CATALOGO_PRODUCTOS)
+# ---------------------------------------------------------------------------
+
+def _precio_str(precio) -> str:
+    """Formatea un número como en el diseño original: 1099.0 -> "1.099 €".
+
+    Si añades un precio con céntimos (ej. 99.99), se redondea al euro más
+    cercano al mostrarse. Para ver los céntimos exactos, cambia :,.0f
+    por :,.2f aquí.
+    """
+    if precio is None:
+        return ""
+    return f"{precio:,.0f}".replace(",", ".") + " €"
+
+
+def _insignia(item: dict) -> str:
+    """Texto de la insignia de la tarjeta.
+
+    Regla: si el producto tiene descuento, se muestra "-X%"; si no tiene
+    descuento pero sí etiqueta (ej. "Nuevo"), se muestra la etiqueta; si no
+    tiene ninguna de las dos, la insignia queda oculta.
+    """
+    if item["descuento"] is not None:
+        return f"-{item['descuento']}%"
+    return item["etiqueta"] or ""
+
+
 def _product_card(t: dict[str, str], item: dict) -> ft.Container:
-    """Tarjeta de producto: título+specs, badge, icono, precio y botón `+`."""
+    """Tarjeta de producto: título+specs, insignia, imagen (o icono de
+    respaldo), valoración, precio y botón `+`. Los datos vienen del catálogo."""
     return ft.Container(
         col={"xs": 12, "sm": 6, "md": item["col"]},
         bgcolor=t["bg_surface"],
@@ -194,7 +189,7 @@ def _product_card(t: dict[str, str], item: dict) -> ft.Container:
                             spacing=2,
                             expand=True,
                             controls=[
-                                ft.Text(item["name"], size=15,
+                                ft.Text(item["nombre"], size=15,
                                         weight=ft.FontWeight.W_600,
                                         font_family=th.FONT_UI_SEMI,
                                         color=t["text_primary"],
@@ -205,11 +200,11 @@ def _product_card(t: dict[str, str], item: dict) -> ft.Container:
                             ],
                         ),
                         ft.Container(
-                            visible=bool(item["badge"]),
+                            visible=bool(_insignia(item)),
                             bgcolor=t["accent_bg"],
                             padding=ft.Padding(8, 3, 8, 3),
                             border_radius=6,
-                            content=ft.Text(item["badge"] or "", size=10,
+                            content=ft.Text(_insignia(item), size=10,
                                             weight=ft.FontWeight.BOLD,
                                             font_family=th.FONT_MONO_BOLD,
                                             color=t["accent_fg"]),
@@ -222,7 +217,16 @@ def _product_card(t: dict[str, str], item: dict) -> ft.Container:
                     border=ft.Border.all(1, t["border"]),
                     border_radius=12,
                     alignment=ft.Alignment.CENTER,
-                    content=ft.Icon(item["icon"], size=56, color=t["text_secondary"]),
+                    # Imagen del producto (clave "imagen" del catalogo). Si el
+                    # archivo no carga (p. ej. un SVG no soportado por el motor
+                    # CANVAS_KIT), Flet muestra el icono de respaldo ("icon").
+                    # 150x90 respeta la proporcion 5:3 de los SVG y no los deforma.
+                    content=ft.Image(
+                        src=item["imagen"], width=150, height=90,
+                        fit=ft.BoxFit.CONTAIN,
+                        error_content=ft.Icon(item["icon"], size=56,
+                                              color=t["text_secondary"]),
+                    ),
                 ),
                 ft.Row(
                     spacing=4,
@@ -241,13 +245,13 @@ def _product_card(t: dict[str, str], item: dict) -> ft.Container:
                             spacing=8,
                             vertical_alignment=ft.CrossAxisAlignment.CENTER,
                             controls=[
-                                ft.Text(item["price"], size=16, weight=ft.FontWeight.BOLD,
+                                ft.Text(_precio_str(item["precio"]), size=16, weight=ft.FontWeight.BOLD,
                                         font_family=th.FONT_MONO_BOLD,
                                         color=t["text_primary"]),
-                                ft.Text(item["old_price"] or "", size=12,
+                                ft.Text(_precio_str(item["precio_anterior"]), size=12,
                                         font_family=th.FONT_MONO,
                                         color=t["text_secondary"],
-                                        visible=bool(item["old_price"]),
+                                        visible=item["precio_anterior"] is not None,
                                         style=ft.TextStyle(
                                             decoration=ft.TextDecoration.LINE_THROUGH)),
                             ],
@@ -258,7 +262,7 @@ def _product_card(t: dict[str, str], item: dict) -> ft.Container:
                             bgcolor=t["accent_bg"],
                             alignment=ft.Alignment.CENTER,
                             ink=True,
-                            on_click=lambda e, name=item["name"]: print(f"Añadido: {name}"),
+                            on_click=lambda e, name=item["nombre"]: print(f"Añadido: {name}"),
                             content=ft.Icon(ft.Icons.ADD, size=18, color=t["accent_fg"]),
                         ),
                     ],
@@ -317,7 +321,12 @@ def _benefit_item(t: dict[str, str], title: str, desc: str, icon: str) -> ft.Con
 
 def _hero_tile(t: dict[str, str], icon: str, w: int, h: int,
                border_color: str | None = None) -> ft.Container:
-    """Casilla decorativa del hero (solo adorno, sin función real)."""
+    """Casilla decorativa del hero (solo adorno, sin función real).
+
+    El ft.Icon de dentro es el hueco donde mañana podria entrar una
+    ft.Image con el banner secundario correspondiente (archivos en
+    assets/images/). Por ahora se deja el icono, tal cual.
+    """
     return ft.Container(
         width=w, height=h,
         bgcolor=t["bg_subtle"],
@@ -354,6 +363,9 @@ def _header(t: dict[str, str], state: dict, toggle_theme) -> ft.Container:
         spacing=8,
         vertical_alignment=ft.CrossAxisAlignment.CENTER,
         controls=[
+            # Logotipo: hoy es un icono. Para poner una imagen real del logo,
+            # sustituir este ft.Icon por ft.Image(src="images/logo.svg",
+            # width=24, height=24) guardando el archivo en assets/images/.
             ft.Icon(ft.Icons.MEMORY, size=24, color=t["text_primary"]),
             ft.Text("Tech Store", size=18, weight=ft.FontWeight.W_800,
                     font_family=th.FONT_UI_BLACK, color=t["text_primary"], no_wrap=True),
@@ -438,7 +450,12 @@ def _header(t: dict[str, str], state: dict, toggle_theme) -> ft.Container:
 
 
 def _hero(t: dict[str, str]) -> ft.Container:
-    """Banner con degradado metálico sutil y bordes finos (1px)."""
+    """Banner principal con degradado metálico sutil y bordes finos (1px).
+
+    Hoy el banner es solo texto y casillas decorativas (_hero_tile). Si mañana
+    se quiere imagen de fondo, el hueco está aquí: añadir un ft.Image dentro
+    del contenedor principal con el archivo en assets/images/.
+    """
     left = ft.Column(
         col={"xs": 12, "md": 6},
         spacing=14,
@@ -534,7 +551,7 @@ def _stats(t: dict[str, str]) -> ft.Container:
 def _categories(t: dict[str, str], state: dict, select_cat) -> ft.Container:
     """Filtros: píldoras limpias con contador monoespaciado tipo [24]."""
     counts = _category_counts()
-    pills = [_pill(t, "Todo", len(PRODUCTS), state["cat"] == 0, select_cat(0))]
+    pills = [_pill(t, "Todo", len(CATALOGO_PRODUCTOS), state["cat"] == 0, select_cat(0))]
     for i, link in enumerate(NAV_LINKS, start=1):
         pills.append(_pill(t, link, counts.get(link, 0), state["cat"] == i,
                            select_cat(i)))
@@ -566,7 +583,7 @@ def _products(t: dict[str, str]) -> ft.Container:
     )
     grid = ft.ResponsiveRow(
         columns=12, spacing=14, run_spacing=14,
-        controls=[_product_card(t, p) for p in PRODUCTS] + [_catalogue_tile(t)])
+        controls=[_product_card(t, p) for p in CATALOGO_PRODUCTOS] + [_catalogue_tile(t)])
     return _section(ft.Column(spacing=20, controls=[header, grid]),
                     top=0, bottom=28)
 

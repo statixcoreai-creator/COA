@@ -68,6 +68,12 @@ vuelve a preguntar. Preguntar de más es correcto; actuar de más es un error gr
 
 Explica siempre en qué carpeta buscar para modificar algo y cómo se relaciona cada parte con las demás.
 
+> **`backend/` y `database/` ya son paquetes de Python** (cada uno trae su
+> `__init__.py`). Cuando el profesor pida ponerles lógica o acceso a datos,
+> basta con crear módulos dentro y importarlos como `backend.xxx` o
+> `database.xxx`; no hace falta ninguna configuración extra. No los rellenes
+> antes de tiempo.
+
 ### Cómo está construida la pantalla actual
 
 - `main.py` llama a `build_home_screen(page)` de `frontend/home_screen.py` y fija
@@ -94,12 +100,25 @@ Explica siempre en qué carpeta buscar para modificar algo y cómo se relaciona 
 - `build_home_screen` guarda el estado en un diccionario `state` (`mode` y
   `cat`) y define una función interna `render()` que **reconstruye toda la
   pantalla** con los colores del tema activo. El botón del sol/luna llama a
-  `toggle_theme`, que cambia `state["mode"]` y vuelve a `render()`.
+  `toggle_theme`, que cambia `state["mode"]` y vuelve a `render()`. La app
+  **arranca en tema oscuro** (`state = {"mode": "dark", "cat": 0}`). Además de
+  repintar, `render()` ajusta `page.theme_mode` y `page.bgcolor` con el tema
+  elegido; si cambias el fondo general, hazlo ahí y en `THEMES`, no en un
+  widget suelto.
+- **Las píldoras de categorías todavía no filtran nada.** `select_cat` solo
+  cambia `state["cat"]` (resalta la píldora elegida y repinta) y `_products()`
+  pinta siempre los 8 productos de `PRODUCTS`. Es a propósito: no hay lógica de
+  negocio aún. No lo trates como un bug ni implementes el filtrado sin que el
+  profesor lo pida.
 - El ancho lo controlan dos piezas: el `ft.Column` raíz de `render()` usa
   `horizontal_alignment=ft.CrossAxisAlignment.STRETCH` (así cada sección recibe
   el ancho completo de la ventana) y el helper `_full_width()` envuelve el
   contenido. Con `th.MAX_WIDTH = None` no se pone ningún tope; con un número,
   `_full_width()` limita y el `Column` usa `CENTER` para centrar.
+- Toda sección nueva debe pasar por el helper `_section()` (ya se encarga de
+  aplicar el margen lateral `CONTENT_PADDING` y del envoltorio `_full_width()`):
+  no montes `ft.Container(padding=...)` sueltos, o la sección quedaría despegada
+  del borde de forma inconsistente.
 - El diseño responsive usa `ft.ResponsiveRow` (12 columnas) y en cada control se
   pone `col={"xs": ..., "sm": ..., "md": ..., "lg": ...}` con los anchos de
   ruptura por defecto de Flet. **No existen** las constantes `COL_FULL`,
@@ -229,3 +248,20 @@ Este workspace tiene configurado el servidor MCP **Playwright** (en `.vscode/mcp
 5. Comprender los cambios y localizar el código importante.
 6. Guardar el avance con Git y GitHub.
 7. Continuar con la siguiente tarea.
+
+## Fuente principal de reglas: `AGENTS.md`
+
+En la raíz del repositorio existe **`AGENTS.md`**, que contiene las **16 reglas
+permanentes de desarrollo de COA** (las 15 reglas del apunte más la regla 16 de
+compatibilidad estricta con Flet 1.1.4), la arquitectura, la forma de verificar y
+la confirmación obligatoria al terminar cada tarea. Es la fuente compartida de
+instrucciones dentro del repositorio (a diferencia de los apuntes locales, que no
+están en Git).
+
+- Lee `AGENTS.md` al inicio de cada nueva tarea y confirma brevemente que lo leíste.
+- Si un documento del curso menciona otros agentes (Kilo Code, OpenCode), aplica las
+  mismas reglas a ti (Copilot en VS Code) o al agente de código que el estudiante
+  esté usando, que debe respetar ese mismo documento.
+- Cualquier prompt que prepares para un agente de código debe exigir expresamente la
+  lectura completa de `AGENTS.md`, exigir el cumplimiento de sus 16 reglas y
+  terminar exigiendo la confirmación final de cumplimiento que ese documento define.
