@@ -216,14 +216,13 @@ def _product_card(t: dict[str, str], item: dict) -> ft.Container:
                     bgcolor=t["bg_subtle"],
                     border=ft.Border.all(1, t["border"]),
                     border_radius=12,
-                    alignment=ft.Alignment.CENTER,
-                    # Imagen del producto (clave "imagen" del catalogo). Si el
-                    # archivo no carga (p. ej. un SVG no soportado por el motor
-                    # CANVAS_KIT), Flet muestra el icono de respaldo ("icon").
-                    # 150x90 respeta la proporcion 5:3 de los SVG y no los deforma.
+                    clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
+                    # Imagen del producto (clave "imagen" del catalogo). La foto
+                    # llena el recuadro (COVER) y se recorta lo que sobre.
+                    # El icono de respaldo ("icon") se muestra si la imagen falla.
                     content=ft.Image(
-                        src=item["imagen"], width=150, height=90,
-                        fit=ft.BoxFit.CONTAIN,
+                        src=item["imagen"], expand=True,
+                        fit=ft.BoxFit.COVER, border_radius=12,
                         error_content=ft.Icon(item["icon"], size=56,
                                               color=t["text_secondary"]),
                     ),
@@ -449,6 +448,133 @@ def _header(t: dict[str, str], state: dict, toggle_theme) -> ft.Container:
     )
 
 
+def _featured_carousel(t: dict[str, str]) -> ft.Container:
+    """Carrusel horizontal con los 5 productos destacados (destacado=True)."""
+    # Filtramos los productos destacados del catálogo
+    from frontend.catalogo import CATALOGO_PRODUCTOS
+    featured = [p for p in CATALOGO_PRODUCTOS if p.get("destacado")]
+    
+    def make_card(item: dict) -> ft.Container:
+        """Tarjeta compacta para el carrusel (más ancha que alta)."""
+        return ft.Container(
+            width=280,  # Ancho fijo: todas las tarjetas miden igual y no se estiran
+            bgcolor=t["bg_surface"],
+            border=ft.Border.all(1, t["border"]),
+            border_radius=14,
+            padding=16,
+            content=ft.Column(
+                spacing=10,
+                controls=[
+                    # Imagen del producto (llena el ancho, alto fijo 140px)
+                    ft.Container(
+                        height=140,
+                        bgcolor=t["bg_subtle"],
+                        border=ft.Border.all(1, t["border"]),
+                        border_radius=10,
+                        clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
+                        content=ft.Image(
+                            src=item["imagen"], expand=True,
+                            fit=ft.BoxFit.COVER, border_radius=10,
+                            error_content=ft.Icon(item["icon"], size=48,
+                                                  color=t["text_secondary"]),
+                        ),
+                    ),
+                    # Nombre y specs
+                    ft.Column(spacing=2, controls=[
+                        ft.Text(item["nombre"], size=14, weight=ft.FontWeight.W_600,
+                                font_family=th.FONT_UI_SEMI,
+                                color=t["text_primary"], max_lines=2,
+                                overflow=ft.TextOverflow.ELLIPSIS),
+                        ft.Text(item["specs"], size=10, font_family=th.FONT_MONO,
+                                color=t["text_secondary"], max_lines=1,
+                                overflow=ft.TextOverflow.ELLIPSIS),
+                    ]),
+                    # Precio y botón
+                    ft.Row(
+                        spacing=8,
+                        alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                        controls=[
+                            ft.Row(spacing=6, controls=[
+                                ft.Text(f"{item['precio']:,.0f} €".replace(",", "."),
+                                        size=16, weight=ft.FontWeight.BOLD,
+                                        font_family=th.FONT_MONO_BOLD,
+                                        color=t["text_primary"]),
+                                ft.Text(f"{(item['precio_anterior'] or 0):,.0f} €".replace(",", "."),
+                                        size=11, font_family=th.FONT_MONO,
+                                        color=t["text_secondary"],
+                                        visible=item["precio_anterior"] is not None,
+                                        style=ft.TextStyle(
+                                            decoration=ft.TextDecoration.LINE_THROUGH)),
+                            ]),
+                            ft.Container(
+                                width=36, height=36,
+                                bgcolor=t["accent_bg"],
+                                border_radius=10,
+                                alignment=ft.Alignment.CENTER,
+                                content=ft.Icon(ft.Icons.ADD, size=18,
+                                                color=t["accent_fg"]),
+                            ),
+                        ],
+                    ),
+                ],
+            ),
+        )
+    
+    # Creamos las tarjetas para cada producto destacado
+    cards = [make_card(p) for p in featured]
+
+    # Row con scroll horizontal: cada tarjeta es un elemento, no una "página".
+    # En Flet 1.1.4 el parámetro de scroll de Row se llama `scroll`
+    # (acepta ft.ScrollMode.ALWAYS), no `scroll_mode`.
+    # Posición de scroll del carrusel: empieza en 0 porque row.offset
+    # es None hasta que el usuario scrollea por primera vez.
+    scroll_pos = {"x": 0}
+
+    # ListView horizontal: respeta el ancho del contenedor padre y
+    # las tarjetas se cortan en el borde en lugar de desbordarse.
+    row = ft.ListView(
+        controls=cards,
+        horizontal=True,       # scroll horizontal
+        height=320,            # altura de la zona del carrusel
+        spacing=12,            # separación entre tarjetas
+        clip_behavior=ft.ClipBehavior.HARD_EDGE,
+    )
+
+    def prev_clicked(e):
+        scroll_pos["x"] = max(0, scroll_pos["x"] - 400)
+        row.scroll_to(offset=scroll_pos["x"], duration=300)
+
+    def next_clicked(e):
+        scroll_pos["x"] += 400
+        row.scroll_to(offset=scroll_pos["x"], duration=300)
+
+    return _section(
+        ft.Column(spacing=16, controls=[
+            ft.Row(
+                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                controls=[
+                    ft.Column(spacing=2, controls=[
+                        ft.Text("Productos destacados", size=22, weight=ft.FontWeight.W_800,
+                                font_family=th.FONT_UI_BLACK, color=t["text_primary"]),
+                        ft.Text("Lo mejor de nuestra colección", size=12, font_family=th.FONT_UI,
+                                color=t["text_secondary"]),
+                    ]),
+                    ft.Row(spacing=8, controls=[
+                        ft.IconButton(ft.Icons.CHEVRON_LEFT, icon_color=t["text_secondary"],
+                                      tooltip="Anterior", on_click=prev_clicked),
+                        ft.IconButton(ft.Icons.CHEVRON_RIGHT, icon_color=t["text_secondary"],
+                                      tooltip="Siguiente", on_click=next_clicked),
+                    ]),
+                ],
+            ),
+            row,
+        ]),
+        top=0, bottom=28,
+    )
+
+
 def _hero(t: dict[str, str]) -> ft.Container:
     """Banner principal con degradado metálico sutil y bordes finos (1px).
 
@@ -570,8 +696,6 @@ def _products(t: dict[str, str]) -> ft.Container:
         wrap=True, run_spacing=8,
         controls=[
             ft.Column(spacing=2, controls=[
-                ft.Text("Productos destacados", size=24, weight=ft.FontWeight.W_800,
-                        font_family=th.FONT_UI_BLACK, color=t["text_primary"]),
                 ft.Text("Lo más vendido de esta semana", size=13, font_family=th.FONT_UI,
                         color=t["text_secondary"])]),
             ft.Row(spacing=4, vertical_alignment=ft.CrossAxisAlignment.CENTER,
@@ -762,6 +886,7 @@ def build_home_screen(page: ft.Page) -> None:
                     _promo_bar(t),
                     _header(t, state, toggle_theme),
                     _hero(t),
+                    _featured_carousel(t),
                     _stats(t),
                     _categories(t, state, select_cat),
                     _products(t),

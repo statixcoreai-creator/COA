@@ -51,6 +51,7 @@ vuelve a preguntar. Preguntar de más es correcto; actuar de más es un error gr
 ```text
 ├── frontend/          # Interfaz Flet: pantallas y componentes
 │   ├── home_screen.py # Pantalla principal (toda la UI actual vive aquí)
+│   ├── catalogo.py    # Catálogo temporal de productos (CATALOGO_PRODUCTOS)
 │   └── theme.py       # Paleta de colores y medidas (constantes)
 ├── backend/           # Lógica de negocio (todavía vacío)
 ├── database/          # Acceso a datos y futura integración con SQLite (todavía vacío)
@@ -91,12 +92,32 @@ Explica siempre en qué carpeta buscar para modificar algo y cómo se relaciona 
   `FONT_UI_BOLD`, `FONT_UI_BLACK`, `FONT_MONO`, `FONT_MONO_MED`,
   `FONT_MONO_BOLD`.
 - `frontend/home_screen.py` arma la pantalla con funciones privadas por secciones
-  (`_promo_bar`, `_header`, `_hero`, `_stats`, `_categories`, `_products`,
-  `_benefits`, `_newsletter`, `_footer`) y helpers de widgets
+  (`_promo_bar`, `_header`, `_hero`, `_featured_carousel`, `_stats`, `_categories`,
+  `_products`, `_benefits`, `_newsletter`, `_footer`) y helpers de widgets
   (`_pill`, `_stat_card`, `_product_card`, `_catalogue_tile`, `_benefit_item`,
-  `_hero_tile`). La única pública es `build_home_screen(page)`, que es la que
-  consume `main.py`. Las funciones que empiezan con `_` son internas del archivo:
-  no las importes desde fuera.
+  `_hero_tile`, `_section`, `_full_width`) y de formato (`_precio_str`, `_insignia`).
+  La única pública es `build_home_screen(page)`, que es la que consume `main.py`.
+  Las funciones que empiezan con `_` son internas del archivo: no las importes
+  desde fuera.
+- **Los productos NO viven en `home_screen.py`.** Están en `frontend/catalogo.py`,
+  en la lista `CATALOGO_PRODUCTOS` (13 productos, diccionarios con claves
+  documentadas en la cabecera del archivo: `id`, `nombre`, `categoria`,
+  `descripcion`, `specs`, `precio`, `precio_anterior`, `descuento`, `etiqueta`,
+  `rating`, `destacado`, `col`, `imagen`, `icon`). Para añadir, quitar o
+  personalizar un producto, se edita `catalogo.py`; la clave `"imagen"` es una
+  ruta relativa servida desde `assets/` (ej. `"images/productos/x.png"`) y
+  `"col"` dice cuántas de las 12 columnas ocupa la tarjeta (6 = media fila,
+  3 = un cuarto). `categoria` debe coincidir con una entrada de `NAV_LINKS`.
+  `_categories()` calcula los contadores de cada píldora con
+  `_category_counts()` a partir de esa lista. Este catálogo es **temporal**:
+  más adelante los datos vendrán desde `backend/` y SQLite, pero la interfaz
+  seguirá leyendo la misma lista de diccionarios.
+- El carrusel `_featured_carousel()` pinta los productos con `destacado=True`;
+  `_products()` pinta TODA `CATALOGO_PRODUCTOS` y añade al final una
+  `_catalogue_tile` (tarjeta "ver catálogo completo"). No las confundas.
+- **Cualquier control nuevo debe crearse DENTRO de `render()`**, nunca fuera:
+  `render()` limpia `page.controls` y los vuelve a montar. Un widget creado
+  fuera de `render()` no aparecerá al cambiar de tema ni al redimensionar.
 - `build_home_screen` guarda el estado en un diccionario `state` (`mode` y
   `cat`) y define una función interna `render()` que **reconstruye toda la
   pantalla** con los colores del tema activo. El botón del sol/luna llama a
@@ -107,7 +128,7 @@ Explica siempre en qué carpeta buscar para modificar algo y cómo se relaciona 
   widget suelto.
 - **Las píldoras de categorías todavía no filtran nada.** `select_cat` solo
   cambia `state["cat"]` (resalta la píldora elegida y repinta) y `_products()`
-  pinta siempre los 8 productos de `PRODUCTS`. Es a propósito: no hay lógica de
+  pinta siempre toda `CATALOGO_PRODUCTOS`. Es a propósito: no hay lógica de
   negocio aún. No lo trates como un bug ni implementes el filtrado sin que el
   profesor lo pida.
 - El ancho lo controlan dos piezas: el `ft.Column` raíz de `render()` usa
@@ -134,11 +155,13 @@ Explica siempre en qué carpeta buscar para modificar algo y cómo se relaciona 
   literales de color dentro de los widgets. Las medidas son `MAX_WIDTH`,
   `CARD_THUMB_HEIGHT` y `CONTENT_PADDING`. **No existen** `COLOR_*`,
   `HERO_GRADIENT`, `CARD_BG` ni `CARD_WIDTH`: eso era el código viejo.
-- Los datos son ficticios y se definen como listas de diccionarios en
-  `home_screen.py`: `PROMO_TEXT`, `NAV_LINKS`, `STATS`, `PRODUCTS`, `BENEFITS` y
-  `FOOTER_COLS`. En `PRODUCTS`, la clave `"col"` dice cuántas de las 12 columnas
-  ocupa cada tarjeta en escritorio. No hay búsqueda, carrito, login ni base de
-  datos todavía.
+- Los textos ficticios se definen en listas/diccionarios al principio de
+  `home_screen.py`: `PROMO_TEXT`, `NAV_LINKS`, `STATS`, `BENEFITS` y
+  `FOOTER_COLS`; los productos están en `catalogo.py`. Hay utilidades de
+  formato que el estudiante puede ajustar: `_precio_str()` (cómo se pinta el
+  precio, ej. `"1.099 €"`) e `_insignia()` (prioridad entre descuento y
+  etiqueta: la insignia solo sale si NO hay descuento). No hay búsqueda,
+  carrito, login ni base de datos todavía.
 
 ## Comandos del proyecto
 
@@ -174,8 +197,14 @@ No existen linters, formateadores ni pruebas automatizadas en el curso. La verif
   ```
   Debe dar `iw === scrollW` en los anchos de prueba (1920, 1440, 760, 390 px). Si
   `scrollW` es mayor que `iw`, hay desbordamiento horizontal.
-- **Que las fuentes se estén sirviendo**: pedir `http://127.0.0.1:8550/fonts/...`
-  con `curl -I` y comprobar `200` y `content-type: font/ttf`.
+- **Que las fuentes se estén sirviendo**: pedir la ruta CON subcarpeta, por
+  ejemplo `curl -I http://127.0.0.1:8550/fonts/inter/Inter-Regular.ttf`, y
+  comprobar `200` y `content-type: font/ttf`. (La ruta `/fonts/Nombre.ttf` a
+  secas devuelve 404: las fuentes viven en `assets/fonts/inter/` y
+  `assets/fonts/jetbrains-mono/`.)
+- **Que la app esté viva** (comprobación rápida antes de cualquier prueba
+  visual): `curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8550/`
+  debe devolver `200`.
 - **Que el toggle de tema funcione en los dos sentidos** y el badge de la cesta siga
   visible.
 
@@ -265,3 +294,13 @@ están en Git).
 - Cualquier prompt que prepares para un agente de código debe exigir expresamente la
   lectura completa de `AGENTS.md`, exigir el cumplimiento de sus 16 reglas y
   terminar exigiendo la confirmación final de cumplimiento que ese documento define.
+
+## Estado del trabajo (actualizar al terminar cada tarea)
+
+- **Antes de empezar una tarea nueva**, revisa `git status`: si hay cambios sin
+  commitear de la tarea anterior, avisa al estudiante y no los pises.
+- Los archivos de verificación (capturas PNG) van a `.playwright-mcp/` o a la
+  carpeta de la sesión; los PNG sueltos de la raíz ya están en `.gitignore` y
+  **no se commitean**.
+- No hagas commits ni push automáticos: el estudiante revisa los cambios en
+  *Source Control* y decide cuándo guardarlos.
