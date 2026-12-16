@@ -46,14 +46,22 @@ cambiar de tema solo cambia el diccionario que se usa.
   número como `1240`, el contenido se limita a ese ancho y queda centrado),
   `CARD_THUMB_HEIGHT` (alto del recuadro de la imagen) y `CONTENT_PADDING`
   (margen lateral de las secciones).
-- **Textos y datos de muestra** (barra de promo, enlaces, métricas, productos,
+- **Textos y datos de muestra** (barra de promo, enlaces, métricas,
   beneficios y columnas del pie): las listas `PROMO_TEXT`, `NAV_LINKS`,
-  `STATS`, `PRODUCTS`, `BENEFITS` y `FOOTER_COLS` al principio de
-  `frontend/home_screen.py`. En cada producto puedes cambiar el nombre, la
-  specs, el precio, el precio tachado, el badge, la valoración y el icono.
-- **Qué tan ancho ocupa cada tarjeta:** en `PRODUCTS`, la clave `"col"` dice
-  cuántas de las 12 columnas ocupa en escritorio (la primera fila es
-  asimétrica: 6 + 3 + 3).
+  `STATS`, `BENEFITS` y `FOOTER_COLS` al principio de
+  `frontend/home_screen.py`.
+- **Productos:** viven en `frontend/catalogo.py`, en la lista
+  `CATALOGO_PRODUCTOS` (13 productos). En cada producto puedes cambiar el
+  nombre, la specs, el precio, el precio tachado, la insignia, la valoración,
+  el icono y la imagen (`"imagen"` es una ruta relativa dentro de `assets/`).
+- **Qué tan ancho ocupa cada tarjeta:** en `CATALOGO_PRODUCTOS`, la clave
+  `"col"` dice cuántas de las 12 columnas ocupa en escritorio.
+- **Carrusel de destacados:** la sección "Productos destacados" usa los
+  productos con `"destacado": true`. Los botones «←» y «→» mueven el carrusel
+  con un desplazamiento de 400 px por clic (`scroll_pos["x"] ± 400` en
+  `_featured_carousel()` de `frontend/home_screen.py`). Ojo: en Flet 1.1.4
+  `scroll_to` es asíncrona y debe llamarse con `await`, o el movimiento nunca
+  ocurre.
 
 > Nota: el diseño es **solo visual**. No hay búsqueda, carrito, login ni base de
 > datos todavía; esos datos son ficticios.

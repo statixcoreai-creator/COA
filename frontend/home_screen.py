@@ -541,13 +541,14 @@ def _featured_carousel(t: dict[str, str]) -> ft.Container:
         clip_behavior=ft.ClipBehavior.HARD_EDGE,
     )
 
-    def prev_clicked(e):
+    # scroll_to es una coroutine en Flet 1.1.4: sin await nunca se ejecuta.
+    async def prev_clicked(e):
         scroll_pos["x"] = max(0, scroll_pos["x"] - 400)
-        row.scroll_to(offset=scroll_pos["x"], duration=300)
+        await row.scroll_to(offset=scroll_pos["x"], duration=300)
 
-    def next_clicked(e):
+    async def next_clicked(e):
         scroll_pos["x"] += 400
-        row.scroll_to(offset=scroll_pos["x"], duration=300)
+        await row.scroll_to(offset=scroll_pos["x"], duration=300)
 
     return _section(
         ft.Column(spacing=16, controls=[
