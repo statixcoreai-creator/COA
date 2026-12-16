@@ -141,6 +141,13 @@ capturas) van a la carpeta de la sesión o `/tmp`, **nunca** dentro del reposito
     - No instales, actualices ni desinstales dependencias sin autorización.
     - No exijas consultas innecesarias cuando la tarea no involucre componentes
       nuevos ni incompatibilidades.
+17. **Reinicia la app y verifica con Playwright tras cada cambio.** Después de
+    editar `frontend/` o `main.py`, detén la app (`Ctrl+C` en la terminal donde
+    corre `python main.py`) y relánzala. Luego usa el MCP de **Playwright** para
+    comprobar que los cambios son efectivos: carga la página, interactúa con los
+    elementos modificados y verifica que el resultado coincide con lo esperado.
+    Si el hot-reload está disponible y funciona, úsalo para no reiniciar
+    manualmente, pero siempre verifica el resultado con Playwright.
 
 ## Cómo verificar (visual, con números concretos)
 
