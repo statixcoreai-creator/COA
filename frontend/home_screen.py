@@ -684,9 +684,9 @@ def _stats(t: dict[str, str]) -> ft.Container:
 
 
 def _categories(t: dict[str, str], state: dict, select_cat) -> ft.Container:
-    """Filtros: píldoras limpias con contador monoespaciado tipo [24]."""
+    """Filtros: píldoras de categoría con contador y toggle (clic activa/desactiva)."""
     counts = _category_counts()
-    pills = [_pill(t, "Todo", len(CATALOGO_PRODUCTOS), state["cat"] == 0, select_cat(0))]
+    pills = []
     for i, link in enumerate(NAV_LINKS, start=1):
         pills.append(_pill(t, link, counts.get(link, 0), state["cat"] == i,
                            select_cat(i)))
@@ -697,8 +697,11 @@ def _categories(t: dict[str, str], state: dict, select_cat) -> ft.Container:
     )
 
 
-def _products(t: dict[str, str], add_to_cart) -> ft.Container:
-    """Encabezado de sección + rejilla Bento de productos (6+3+3 y luego 3)."""
+def _products(t: dict[str, str], add_to_cart, cat: int = 0) -> ft.Container:
+    """Encabezado de sección + rejilla Bento de productos (6+3+3 y luego 3).
+
+    Si cat > 0, la rejilla muestra solo los productos de esa categoría
+    (cat es el índice 1..5 de NAV_LINKS; cat=0 muestra todos)."""
     header = ft.Row(
         alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
         vertical_alignment=ft.CrossAxisAlignment.CENTER,
@@ -714,9 +717,14 @@ def _products(t: dict[str, str], add_to_cart) -> ft.Container:
                        ft.Icon(ft.Icons.CHEVRON_RIGHT, size=16, color=t["alert"])]),
         ],
     )
+    if cat > 0:
+        categoria = NAV_LINKS[cat - 1]
+        visibles = [p for p in CATALOGO_PRODUCTOS if p["categoria"] == categoria]
+    else:
+        visibles = CATALOGO_PRODUCTOS
     grid = ft.ResponsiveRow(
         columns=12, spacing=14, run_spacing=14,
-        controls=[_product_card(t, p, add_to_cart) for p in CATALOGO_PRODUCTOS] + [_catalogue_tile(t)])
+        controls=[_product_card(t, p, add_to_cart) for p in visibles] + [_catalogue_tile(t)])
     return _section(ft.Column(spacing=20, controls=[header, grid]),
                     top=0, bottom=28)
 
@@ -867,10 +875,19 @@ def build_home_screen(page: ft.Page) -> None:
         render()
 
     def select_cat(index: int):
-        """Devuelve el manejador para una píldora concreta (cero, uno, dos...)."""
+        """Manejador de una píldora: si ya está activa la desactiva (toggle)."""
         def handler(e: ft.ControlEvent) -> None:
-            state["cat"] = index
-            render()
+            state["cat"] = 0 if state["cat"] == index else index
+            # Solo repintar píldoras y productos, sin reconstruir toda la pantalla.
+            t = th.THEMES[state["mode"]]
+            # Reconstruir solo la sección de categorías y productos
+            cat_row = _categories(t, state, select_cat)
+            prod_section = _products(t, _add_to_cart, state["cat"])
+            # Reemplazar en el Column raíz (índice 5 = categorías, 6 = productos)
+            root = page.controls[0]
+            root.controls[5] = cat_row
+            root.controls[6] = prod_section
+            page.update()
         return handler
 
     # --- Carrito de compras: helpers de sesión (no son funciones públicas) ---
@@ -1029,7 +1046,7 @@ def build_home_screen(page: ft.Page) -> None:
                     _featured_carousel(t, _add_to_cart),
                     _stats(t),
                     _categories(t, state, select_cat),
-                    _products(t, _add_to_cart),
+                    _products(t, _add_to_cart, state["cat"]),
                     _benefits(t),
                     _newsletter(t),
                     _footer(t),
