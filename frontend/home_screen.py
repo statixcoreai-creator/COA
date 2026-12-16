@@ -13,6 +13,8 @@
 # textos son ficticios: no hay búsqueda, carrito, login ni base de datos.
 # Eso llegará más adelante desde backend/.
 
+import asyncio
+
 import flet as ft
 
 from backend import carrito
@@ -274,8 +276,8 @@ def _product_card(t: dict[str, str], item: dict, add_to_cart) -> ft.Container:
     )
 
 
-def _catalogue_tile(t: dict[str, str]) -> ft.Container:
-    """Casilla Bento de cierre: lleva al catálogo completo (sin lógica real)."""
+def _catalogue_tile(t: dict[str, str], show_all) -> ft.Container:
+    """Casilla Bento de cierre: lleva al catálogo completo (limpia el filtro)."""
     return ft.Container(
         col={"xs": 12, "sm": 6, "md": 6},
         bgcolor=t["bg_subtle"],
@@ -284,7 +286,7 @@ def _catalogue_tile(t: dict[str, str]) -> ft.Container:
         padding=16,
         alignment=ft.Alignment.CENTER,
         ink=True,
-        on_click=lambda e: print("Ver catálogo completo"),
+        on_click=show_all,
         content=ft.Row(
             spacing=10,
             alignment=ft.MainAxisAlignment.CENTER,
@@ -697,7 +699,7 @@ def _categories(t: dict[str, str], state: dict, select_cat) -> ft.Container:
     )
 
 
-def _products(t: dict[str, str], add_to_cart, cat: int = 0) -> ft.Container:
+def _products(t: dict[str, str], add_to_cart, cat: int = 0, show_all=None) -> ft.Container:
     """Encabezado de sección + rejilla Bento de productos (6+3+3 y luego 3).
 
     Si cat > 0, la rejilla muestra solo los productos de esa categoría
@@ -724,7 +726,7 @@ def _products(t: dict[str, str], add_to_cart, cat: int = 0) -> ft.Container:
         visibles = CATALOGO_PRODUCTOS
     grid = ft.ResponsiveRow(
         columns=12, spacing=14, run_spacing=14,
-        controls=[_product_card(t, p, add_to_cart) for p in visibles] + [_catalogue_tile(t)])
+        controls=[_product_card(t, p, add_to_cart) for p in visibles] + [_catalogue_tile(t, show_all)])
     return _section(ft.Column(spacing=20, controls=[header, grid]),
                     top=0, bottom=28)
 
@@ -870,6 +872,10 @@ def build_home_screen(page: ft.Page) -> None:
     # y el carrito de compras de ESTA sesión (diccionario {id: cantidad}).
     state = {"mode": "dark", "cat": 0, "cart": {}}
 
+    # Posición de scroll de la página: la actualiza on_scroll en cada píldora.
+    # Se usa para no perder el scroll al reconstruir la pantalla.
+    scroll_pos = {"y": 0}
+
     def toggle_theme(e: ft.ControlEvent) -> None:
         state["mode"] = "light" if state["mode"] == "dark" else "dark"
         render()
@@ -880,6 +886,11 @@ def build_home_screen(page: ft.Page) -> None:
             state["cat"] = 0 if state["cat"] == index else index
             render()
         return handler
+
+    def show_all(e: ft.ControlEvent) -> None:
+        """Limpia el filtro y muestra todos los productos."""
+        state["cat"] = 0
+        render()
 
     # --- Carrito de compras: helpers de sesión (no son funciones públicas) ---
 
@@ -1019,9 +1030,9 @@ def build_home_screen(page: ft.Page) -> None:
         page.bgcolor = t["bg_main"]
         # Conservar la posición de scroll entre reconstrucciones: si el usuario
         # ya scrolleó, no queremos que la pantalla vuelva al inicio al cambiar
-        # de categoría o de tema. El offset se guarda antes de limpiar y se
-        # restaura con scroll_to() después de montar los nuevos controles.
-        prev_offset = page.controls[0].offset if page.controls else 0
+        # de categoría o de tema. La posición real se guarda en scroll_pos["y"]
+        # (la actualiza on_scroll) y se restaura con scroll_to() al final.
+        prev_offset = scroll_pos["y"]
         page.controls.clear()
         # STRETCH hace que cada sección reciba el ancho completo de la ventana.
         # Sin él, el Column deja que sus hijos se encogen a su ancho intrínseco
@@ -1031,6 +1042,7 @@ def build_home_screen(page: ft.Page) -> None:
             expand=True,
             scroll=ft.ScrollMode.AUTO,
             spacing=0,
+            on_scroll=_on_scroll,
             horizontal_alignment=(ft.CrossAxisAlignment.CENTER
                                  if th.MAX_WIDTH is not None
                                  else ft.CrossAxisAlignment.STRETCH),
@@ -1041,7 +1053,7 @@ def build_home_screen(page: ft.Page) -> None:
                 _featured_carousel(t, _add_to_cart),
                 _stats(t),
                 _categories(t, state, select_cat),
-                _products(t, _add_to_cart, state["cat"]),
+                _products(t, _add_to_cart, state["cat"], show_all),
                 _benefits(t),
                 _newsletter(t),
                 _footer(t),
@@ -1051,8 +1063,15 @@ def build_home_screen(page: ft.Page) -> None:
         page.update()
         # Restaurar el scroll donde estaba el usuario (sin animación para que
         # sea instantáneo y no se note el salto al cambiar de categoría).
+        # scroll_to es una coroutine: sin await nunca se ejecuta.
         if prev_offset:
-            root_col.scroll_to(offset=prev_offset, duration=0)
+            asyncio.get_event_loop().create_task(
+                root_col.scroll_to(offset=prev_offset, duration=0)
+            )
+
+    def _on_scroll(e: ft.ControlEvent) -> None:
+        """Guarda la posición de scroll actual para restaurarla al repintar."""
+        scroll_pos["y"] = getattr(e, "pixels", scroll_pos["y"])
 
     # El motor canvaskit de Flet 1.1.4 NO recalcula el layout al cambiar el ancho
     # de la ventana: el lienzo se estira pero la rejilla se queda con el ancho
