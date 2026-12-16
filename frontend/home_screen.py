@@ -15,6 +15,7 @@
 
 import flet as ft
 
+from backend import carrito
 from frontend import theme as th
 from frontend.catalogo import CATALOGO_PRODUCTOS
 
@@ -169,9 +170,9 @@ def _insignia(item: dict) -> str:
     return item["etiqueta"] or ""
 
 
-def _product_card(t: dict[str, str], item: dict) -> ft.Container:
+def _product_card(t: dict[str, str], item: dict, add_to_cart) -> ft.Container:
     """Tarjeta de producto: título+specs, insignia, imagen (o icono de
-    respaldo), valoración, precio y botón `+`. Los datos vienen del catálogo."""
+    respaldo), valoración, precio y botón `+` que agrega al carrito."""
     return ft.Container(
         col={"xs": 12, "sm": 6, "md": item["col"]},
         bgcolor=t["bg_surface"],
@@ -256,12 +257,14 @@ def _product_card(t: dict[str, str], item: dict) -> ft.Container:
                             ],
                         ),
                         # Botón circular minimalista (34x34) en vez del botón azul grande.
+                        # Llama a la lógica del carrito (backend/carrito.py) y
+                        # repinta la pantalla para actualizar el contador.
                         ft.Container(
                             width=34, height=34, border_radius=17,
                             bgcolor=t["accent_bg"],
                             alignment=ft.Alignment.CENTER,
                             ink=True,
-                            on_click=lambda e, name=item["nombre"]: print(f"Añadido: {name}"),
+                            on_click=lambda e, pid=item["id"]: add_to_cart(pid),
                             content=ft.Icon(ft.Icons.ADD, size=18, color=t["accent_fg"]),
                         ),
                     ],
@@ -352,8 +355,7 @@ def _promo_bar(t: dict[str, str]) -> ft.Container:
             color=t["text_secondary"], text_align=ft.TextAlign.CENTER),
     )
 
-
-def _header(t: dict[str, str], state: dict, toggle_theme) -> ft.Container:
+def _header(t: dict[str, str], state: dict, toggle_theme, badge_label: str, show_cart) -> ft.Container:
     """Header UNIFICADO: logo + buscador + píldora de ofertas + iconos + tema."""
     # En móvil (xs) cada bloque va en fila completa: la fila de iconos es más
     # ancha que media rejilla y, si se deja en 6/12, desborda el margen derecho.
@@ -424,12 +426,13 @@ def _header(t: dict[str, str], state: dict, toggle_theme) -> ft.Container:
             ft.IconButton(ft.Icons.FAVORITE_BORDER, icon_color=t["text_primary"],
                           hover_color=t["bg_subtle"], tooltip="Favoritos"),
             ft.Container(
-                badge=ft.Badge(label="3", bgcolor=t["accent_bg"],
+                badge=ft.Badge(label=badge_label, bgcolor=t["accent_bg"],
                                text_color=t["accent_fg"], small_size=14, large_size=14,
                                padding=ft.Padding(4, 0, 4, 0)),
                 content=ft.IconButton(ft.Icons.SHOPPING_BAG_OUTLINED,
                                       icon_color=t["text_primary"],
-                                      hover_color=t["bg_subtle"], tooltip="Carrito"),
+                                      hover_color=t["bg_subtle"], tooltip="Carrito",
+                                      on_click=show_cart),
             ),
         ],
     )
@@ -448,7 +451,7 @@ def _header(t: dict[str, str], state: dict, toggle_theme) -> ft.Container:
     )
 
 
-def _featured_carousel(t: dict[str, str]) -> ft.Container:
+def _featured_carousel(t: dict[str, str], add_to_cart) -> ft.Container:
     """Carrusel horizontal con los 5 productos destacados (destacado=True)."""
     # Filtramos los productos destacados del catálogo
     from frontend.catalogo import CATALOGO_PRODUCTOS
@@ -507,11 +510,16 @@ def _featured_carousel(t: dict[str, str]) -> ft.Container:
                                         style=ft.TextStyle(
                                             decoration=ft.TextDecoration.LINE_THROUGH)),
                             ]),
+                            # Mismo ID = mismo artículo del carrito: el botón
+                            # usa el mismo handler _add_to_cart que las tarjetas
+                            # del catálogo completo (cantidad acumulada).
                             ft.Container(
                                 width=36, height=36,
                                 bgcolor=t["accent_bg"],
                                 border_radius=10,
                                 alignment=ft.Alignment.CENTER,
+                                ink=True,
+                                on_click=lambda e, pid=item["id"]: add_to_cart(pid),
                                 content=ft.Icon(ft.Icons.ADD, size=18,
                                                 color=t["accent_fg"]),
                             ),
@@ -689,7 +697,7 @@ def _categories(t: dict[str, str], state: dict, select_cat) -> ft.Container:
     )
 
 
-def _products(t: dict[str, str]) -> ft.Container:
+def _products(t: dict[str, str], add_to_cart) -> ft.Container:
     """Encabezado de sección + rejilla Bento de productos (6+3+3 y luego 3)."""
     header = ft.Row(
         alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
@@ -708,7 +716,7 @@ def _products(t: dict[str, str]) -> ft.Container:
     )
     grid = ft.ResponsiveRow(
         columns=12, spacing=14, run_spacing=14,
-        controls=[_product_card(t, p) for p in CATALOGO_PRODUCTOS] + [_catalogue_tile(t)])
+        controls=[_product_card(t, p, add_to_cart) for p in CATALOGO_PRODUCTOS] + [_catalogue_tile(t)])
     return _section(ft.Column(spacing=20, controls=[header, grid]),
                     top=0, bottom=28)
 
@@ -850,8 +858,9 @@ def build_home_screen(page: ft.Page) -> None:
     """Monta la pantalla principal de Tech Store (solo diseño, sin lógica)."""
     page.title = "Tech Store — Precision Tech Retail"
 
-    # Estado de la interfaz: qué tema está activo y qué píldora está elegida.
-    state = {"mode": "dark", "cat": 0}
+    # Estado de la interfaz: qué tema está activo, qué píldora está elegida
+    # y el carrito de compras de ESTA sesión (diccionario {id: cantidad}).
+    state = {"mode": "dark", "cat": 0, "cart": {}}
 
     def toggle_theme(e: ft.ControlEvent) -> None:
         state["mode"] = "light" if state["mode"] == "dark" else "dark"
@@ -863,6 +872,136 @@ def build_home_screen(page: ft.Page) -> None:
             state["cat"] = index
             render()
         return handler
+
+    # --- Carrito de compras: helpers de sesión (no son funciones públicas) ---
+
+    def _badge_label() -> str:
+        """Contador del badge de la cesta: total de UNIDADES en el carrito."""
+        return str(carrito.contar_unidades(state["cart"]))
+
+    def close_cart(e=None) -> None:
+        """Cierra el diálogo del carrito (si está abierto)."""
+        page.pop_dialog()
+
+    def show_cart() -> None:
+        """Abre (o reabre) el diálogo del carrito con el contenido actual."""
+        t = th.THEMES[state["mode"]]
+        page.show_dialog(_build_cart_dialog(t))
+
+    def _add_to_cart(item_id: int) -> None:
+        """Agrega un producto al carrito: solo se actualiza el contador
+        del badge. El diálogo se abre solo al pulsar el icono de la cesta."""
+        if carrito.agregar(state["cart"], CATALOGO_PRODUCTOS, item_id):
+            render()
+
+    def _cart_line(t: dict[str, str], linea: dict) -> ft.Row:
+        """Fila de un artículo del carrito: nombre, cantidad, subtotal y botones."""
+        def _chg(fn):
+            def handler(e):
+                fn()
+                render()
+                show_cart()
+            return handler
+
+        return ft.Row(
+            alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            controls=[
+                ft.Row(
+                    spacing=10,
+                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                    controls=[
+                        ft.Image(src=linea["imagen"], width=40, height=40,
+                                 fit=ft.BoxFit.COVER, border_radius=8),
+                        ft.Column(
+                            spacing=2,
+                            controls=[
+                                ft.Text(linea["nombre"], size=13,
+                                        weight=ft.FontWeight.W_600,
+                                        font_family=th.FONT_UI_SEMI,
+                                        color=t["text_primary"], max_lines=1,
+                                        overflow=ft.TextOverflow.ELLIPSIS),
+                                ft.Text(f"{linea['cantidad']} × "
+                                        f"{linea['precio_unitario']} € = "
+                                        f"{linea['subtotal']} €",
+                                        size=11, font_family=th.FONT_MONO,
+                                        color=t["text_secondary"]),
+                            ],
+                        ),
+                    ],
+                ),
+                ft.Row(
+                    spacing=4,
+                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                    controls=[
+                        # Disminuir: la cantidad nunca baja de 1 (para quitar,
+                        # se usa el botón de eliminar).
+                        ft.IconButton(ft.Icons.REMOVE, icon_size=16,
+                                       icon_color=t["text_secondary"],
+                                       hover_color=t["bg_subtle"],
+                                       tooltip="Disminuir",
+                                       on_click=_chg(lambda pid=linea["id"]:
+                                                    carrito.disminuir(state["cart"],
+                                                                      CATALOGO_PRODUCTOS, pid))),
+                        ft.IconButton(ft.Icons.ADD, icon_size=16,
+                                       icon_color=t["text_secondary"],
+                                       hover_color=t["bg_subtle"],
+                                       tooltip="Aumentar",
+                                       on_click=_chg(lambda pid=linea["id"]:
+                                                    carrito.incrementar(state["cart"],
+                                                                        CATALOGO_PRODUCTOS, pid))),
+                        ft.IconButton(ft.Icons.DELETE, icon_size=16,
+                                       icon_color=t["alert"],
+                                       hover_color=t["bg_subtle"],
+                                       tooltip="Eliminar",
+                                       on_click=_chg(lambda pid=linea["id"]:
+                                                    carrito.eliminar(state["cart"], pid))),
+                    ],
+                ),
+            ],
+        )
+
+    def _build_cart_dialog(t: dict[str, str]) -> ft.AlertDialog:
+        """Diálogo con el contenido del carrito (o mensaje de carrito vacío)."""
+        lineas = carrito.resumen_lineas(state["cart"], CATALOGO_PRODUCTOS)
+        if lineas:
+            contenido = ft.Column(
+                spacing=10,
+                controls=[
+                    _cart_line(t, linea) for linea in lineas
+                ] + [
+                    ft.Divider(height=1, color=t["border"]),
+                    ft.Row(
+                        alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                        controls=[
+                            ft.Text("Total", size=15, weight=ft.FontWeight.BOLD,
+                                    font_family=th.FONT_UI_BOLD,
+                                    color=t["text_primary"]),
+                            ft.Text(f"{carrito.calcular_total(state['cart'], CATALOGO_PRODUCTOS)} €",
+                                    size=16, weight=ft.FontWeight.BOLD,
+                                    font_family=th.FONT_MONO_BOLD,
+                                    color=t["text_primary"]),
+                        ],
+                    ),
+                ],
+            )
+        else:
+            contenido = ft.Text("Tu carrito está vacío", size=14,
+                                font_family=th.FONT_UI,
+                                color=t["text_secondary"])
+
+        return ft.AlertDialog(
+            modal=True,
+            title=ft.Text("Tu carrito", size=16, weight=ft.FontWeight.BOLD,
+                          font_family=th.FONT_UI_BOLD, color=t["text_primary"]),
+            content=contenido,
+            actions=[
+                ft.TextButton("Cerrar", style=ft.TextStyle(color=t["text_secondary"]),
+                              on_click=close_cart),
+            ],
+            bgcolor=t["bg_surface"],
+        )
 
     def render() -> None:
         """Vuelve a construir TODA la pantalla con los colores del tema activo."""
@@ -885,12 +1024,12 @@ def build_home_screen(page: ft.Page) -> None:
                                      else ft.CrossAxisAlignment.STRETCH),
                 controls=[
                     _promo_bar(t),
-                    _header(t, state, toggle_theme),
+                    _header(t, state, toggle_theme, _badge_label(), show_cart),
                     _hero(t),
-                    _featured_carousel(t),
+                    _featured_carousel(t, _add_to_cart),
                     _stats(t),
                     _categories(t, state, select_cat),
-                    _products(t),
+                    _products(t, _add_to_cart),
                     _benefits(t),
                     _newsletter(t),
                     _footer(t),
