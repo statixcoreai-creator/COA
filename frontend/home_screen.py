@@ -878,16 +878,7 @@ def build_home_screen(page: ft.Page) -> None:
         """Manejador de una píldora: si ya está activa la desactiva (toggle)."""
         def handler(e: ft.ControlEvent) -> None:
             state["cat"] = 0 if state["cat"] == index else index
-            # Solo repintar píldoras y productos, sin reconstruir toda la pantalla.
-            t = th.THEMES[state["mode"]]
-            # Reconstruir solo la sección de categorías y productos
-            cat_row = _categories(t, state, select_cat)
-            prod_section = _products(t, _add_to_cart, state["cat"])
-            # Reemplazar en el Column raíz (índice 5 = categorías, 6 = productos)
-            root = page.controls[0]
-            root.controls[5] = cat_row
-            root.controls[6] = prod_section
-            page.update()
+            render()
         return handler
 
     # --- Carrito de compras: helpers de sesión (no son funciones públicas) ---
@@ -1026,34 +1017,42 @@ def build_home_screen(page: ft.Page) -> None:
         page.theme_mode = (ft.ThemeMode.DARK if state["mode"] == "dark"
                            else ft.ThemeMode.LIGHT)
         page.bgcolor = t["bg_main"]
+        # Conservar la posición de scroll entre reconstrucciones: si el usuario
+        # ya scrolleó, no queremos que la pantalla vuelva al inicio al cambiar
+        # de categoría o de tema. El offset se guarda antes de limpiar y se
+        # restaura con scroll_to() después de montar los nuevos controles.
+        prev_offset = page.controls[0].offset if page.controls else 0
         page.controls.clear()
         # STRETCH hace que cada sección reciba el ancho completo de la ventana.
         # Sin él, el Column deja que sus hijos se encogen a su ancho intrínseco
         # y todo queda pegado a la izquierda (con MAX_WIDTH numérico, en
         # cambio, se centra el bloque de ancho limitado).
-        page.add(
-            ft.Column(
-                expand=True,
-                scroll=ft.ScrollMode.AUTO,
-                spacing=0,
-                horizontal_alignment=(ft.CrossAxisAlignment.CENTER
-                                     if th.MAX_WIDTH is not None
-                                     else ft.CrossAxisAlignment.STRETCH),
-                controls=[
-                    _promo_bar(t),
-                    _header(t, state, toggle_theme, _badge_label(), show_cart),
-                    _hero(t),
-                    _featured_carousel(t, _add_to_cart),
-                    _stats(t),
-                    _categories(t, state, select_cat),
-                    _products(t, _add_to_cart, state["cat"]),
-                    _benefits(t),
-                    _newsletter(t),
-                    _footer(t),
-                ],
-            )
+        root_col = ft.Column(
+            expand=True,
+            scroll=ft.ScrollMode.AUTO,
+            spacing=0,
+            horizontal_alignment=(ft.CrossAxisAlignment.CENTER
+                                 if th.MAX_WIDTH is not None
+                                 else ft.CrossAxisAlignment.STRETCH),
+            controls=[
+                _promo_bar(t),
+                _header(t, state, toggle_theme, _badge_label(), show_cart),
+                _hero(t),
+                _featured_carousel(t, _add_to_cart),
+                _stats(t),
+                _categories(t, state, select_cat),
+                _products(t, _add_to_cart, state["cat"]),
+                _benefits(t),
+                _newsletter(t),
+                _footer(t),
+            ],
         )
+        page.add(root_col)
         page.update()
+        # Restaurar el scroll donde estaba el usuario (sin animación para que
+        # sea instantáneo y no se note el salto al cambiar de categoría).
+        if prev_offset:
+            root_col.scroll_to(offset=prev_offset, duration=0)
 
     # El motor canvaskit de Flet 1.1.4 NO recalcula el layout al cambiar el ancho
     # de la ventana: el lienzo se estira pero la rejilla se queda con el ancho
