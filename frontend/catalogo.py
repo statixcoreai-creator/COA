@@ -54,7 +54,7 @@ CATALOGO_PRODUCTOS = [
      "rating": "4.9 (341)",
      "imagen": "images/productos/auriculares-anc.png", "icon": ft.Icons.HEADPHONES},
     # 4. Teclado mecánico
-    {"id": 4, "nombre": "Teclado Mecánico K8", "categoria": "Accesorios",
+    {"id": 4, "nombre": "Teclado Mecánico K8", "categoria": "Teclados",
      "descripcion": "Switches intercambiables al gusto sin soldar nada.",
      "specs": "Hot-swappable · Switches Brown", "precio": 89.0,
      "precio_anterior": None, "descuento": None, "etiqueta": None,
@@ -62,7 +62,7 @@ CATALOGO_PRODUCTOS = [
      "rating": "4.6 (98)",
      "imagen": "images/productos/teclado-k8.png", "icon": ft.Icons.KEYBOARD},
     # 5. Ratón inalámbrico
-    {"id": 5, "nombre": "Ratón Inalámbrico M3", "categoria": "Accesorios",
+    {"id": 5, "nombre": "Ratón Inalámbrico M3", "categoria": "Teclados",
      "descripcion": "Precisión de gaming con forma ergonómica.",
      "specs": "Sensor 26K DPI · Ergonómico", "precio": 39.0,
      "precio_anterior": 49.0, "descuento": 20, "etiqueta": None,
@@ -86,8 +86,8 @@ CATALOGO_PRODUCTOS = [
      "destacado": True, "col": 3,
      "rating": "4.8 (155)",
      "imagen": "images/productos/mando-gamepad.png", "icon": ft.Icons.SPORTS_ESPORTS},
-    # 8. Monitor (categoría "Portátiles" como en el diseño original)
-    {"id": 8, "nombre": 'Monitor 24" 100Hz', "categoria": "Portátiles",
+    # 8. Monitor
+    {"id": 8, "nombre": 'Monitor 24" 100Hz', "categoria": "Monitores",
      "descripcion": "Fluidez de 100 Hz con color Full HD de alto rango dinámico.",
      "specs": "FHD 100Hz · HDR", "precio": 189.0,
      "precio_anterior": 229.0, "descuento": 17, "etiqueta": None,
@@ -111,24 +111,24 @@ CATALOGO_PRODUCTOS = [
      "destacado": False, "col": 3,
      "rating": "4.5 (41)",
      "imagen": "images/productos/webcam-4k.png", "icon": ft.Icons.CAMERA},
-    # 11. SSD externo (Accesorios)
-    {"id": 11, "nombre": "SSD Externo X500", "categoria": "Accesorios",
+    # 11. SSD externo
+    {"id": 11, "nombre": "SSD Externo X500", "categoria": "Almacenamiento",
      "descripcion": "Copia pelis y juegos completos en segundos.",
      "specs": "1TB · USB-C 3.2 · 1050 MB/s", "precio": 109.0,
      "precio_anterior": 139.0, "descuento": 22, "etiqueta": None,
      "destacado": True, "col": 3,
      "rating": "4.7 (58)",
      "imagen": "images/productos/ssd-x500.png", "icon": ft.Icons.STORAGE},
-    # 12. Router wifi (Accesorios)
-    {"id": 12, "nombre": "Router WiFi 6E Ax9000", "categoria": "Accesorios",
+    # 12. Router wifi
+    {"id": 12, "nombre": "Router WiFi 6E Ax9000", "categoria": "Redes",
      "descripcion": "WiFi sin cortes para toda la casa con varias plantas.",
      "specs": "WiFi 6E · Tri-banda · 6 antenas", "precio": 189.0,
      "precio_anterior": None, "descuento": None, "etiqueta": None,
      "destacado": False, "col": 3,
      "rating": "4.3 (23)",
      "imagen": "images/productos/router-wifi6.png", "icon": ft.Icons.WIFI},
-    # 13. Smartwatch (Smartphones)
-    {"id": 13, "nombre": "Smartwatch Fit Pro", "categoria": "Smartphones",
+    # 13. Smartwatch
+    {"id": 13, "nombre": "Smartwatch Fit Pro", "categoria": "Wearables",
      "descripcion": "Salud y notificaciones en la muñeca con pantalla AMOLED.",
      "specs": "AMOLED · GPS · 14 días batería", "precio": 149.0,
      "precio_anterior": 179.0, "descuento": 17, "etiqueta": None,

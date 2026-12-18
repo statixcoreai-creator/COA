@@ -31,7 +31,8 @@ PROMO_TEXT = ("🎉 Ofertas de tecnología · Envío gratis en pedidos superiore
               "a 50 € · Devoluciones en 30 días")
 
 # Enlaces que se convierten en las píldoras de filtrado por categoría.
-NAV_LINKS = ["Portátiles", "Smartphones", "Audio", "Gaming", "Accesorios"]
+NAV_LINKS = ["Portátiles", "Monitores", "Smartphones", "Wearables", "Audio",
+             "Gaming", "Teclados", "Almacenamiento", "Redes", "Accesorios"]
 
 # Las 4 tarjetas "Bento" de métricas: (valor, etiqueta, línea secundaria).
 STATS = [
@@ -708,7 +709,7 @@ def _products(t: dict[str, str], add_to_cart, cat: int = 0, show_all=None, searc
     """Encabezado de sección + rejilla Bento de productos (6+3+3 y luego 3).
 
     Si cat > 0, la rejilla muestra solo los productos de esa categoría
-    (cat es el índice 1..5 de NAV_LINKS; cat=0 muestra todos).
+    (cat es el índice 1..10 de NAV_LINKS; cat=0 muestra todos).
     Si search tiene texto, filtra por nombre o specs (sin distinción de mayúsculas)."""
     header = ft.Row(
         alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
