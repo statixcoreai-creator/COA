@@ -20,8 +20,8 @@ hay que parar y volver a lanzar `python main.py` (no se refresca solo).
 | Carpeta | Para qué es |
 | --- | --- |
 | `frontend/` | La interfaz Flet. `home_screen.py` arma la pantalla y `theme.py` guarda los colores, las fuentes y las medidas. |
-| `backend/` | Lógica de negocio (todavía vacía). |
-| `database/` | Acceso a datos (todavía vacío). |
+| `backend/` | Lógica de negocio: carrito de compras en memoria (`backend/carrito.py`), sin persistencia todavía. |
+| `database/` | Acceso a datos (todavía vacío; futuro SQLite). |
 | `assets/images/` | Imágenes. `assets/techstore-design-1.html` es la maqueta aprobada: ábrela en el navegador para verla y editarla. |
 | `assets/fonts/` | Los archivos `.ttf` de las fuentes (Inter y JetBrains Mono). `main.py` los registra al arrancar. |
 | `main.py` | Punto de entrada. Aquí se declara que la app abre en el navegador y se registran las fuentes. |
@@ -31,8 +31,8 @@ hay que parar y volver a lanzar `python main.py` (no se refresca solo).
 La app tiene **tema claro ("Aluminio & Cerámica") y tema oscuro ("Carbono &
 Titanio")**. El botón del sol/luna, en el header, los alterna. Cada tema es un
 diccionario con las mismas claves dentro de `frontend/theme.py` (`THEMES`), y
-el código lee siempre `t["texto_primario"]`, `t["borde"]` etc., de modo que al
-cambiar de tema solo cambia el diccionario que se usa.
+el código lee siempre `t["text_primary"]`, `t["border"]` etc. (todas en
+inglés), de modo que al cambiar de tema solo cambia el diccionario que se usa.
 
 ## Dónde cambiar el aspecto
 
@@ -63,6 +63,5 @@ cambiar de tema solo cambia el diccionario que se usa.
   `scroll_to` es asíncrona y debe llamarse con `await`, o el movimiento nunca
   ocurre.
 
-> Nota: el diseño es **solo visual**. No hay búsqueda, carrito, login ni base de
-> datos todavía; esos datos son ficticios.
+> Nota: el catálogo y la interfaz usan datos de muestra. Ya existe el **carrito de compras** en memoria (`backend/carrito.py`, sin persistencia todavía). Búsqueda, login y base de datos SQLite siguen sin implementar.
 

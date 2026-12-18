@@ -357,7 +357,7 @@ def _promo_bar(t: dict[str, str]) -> ft.Container:
             color=t["text_secondary"], text_align=ft.TextAlign.CENTER),
     )
 
-def _header(t: dict[str, str], state: dict, toggle_theme, badge_label: str, show_cart) -> ft.Container:
+def _header(t: dict[str, str], state: dict, toggle_theme, badge_label: str, show_cart, on_search, on_account, on_favorites) -> ft.Container:
     """Header UNIFICADO: logo + buscador + píldora de ofertas + iconos + tema."""
     # En móvil (xs) cada bloque va en fila completa: la fila de iconos es más
     # ancha que media rejilla y, si se deja en 6/12, desborda el margen derecho.
@@ -388,6 +388,7 @@ def _header(t: dict[str, str], state: dict, toggle_theme, badge_label: str, show
         color=t["text_primary"],
         hint_style=ft.TextStyle(color=t["text_secondary"], font_family=th.FONT_UI),
         content_padding=ft.Padding(12, 8, 12, 8),
+        on_change=lambda e: on_search(e.control.value),
     )
 
     # Píldora OUTLINE (borde fino + punto ámbar) en lugar del botón amarillo.
@@ -424,9 +425,11 @@ def _header(t: dict[str, str], state: dict, toggle_theme, badge_label: str, show
                 on_click=toggle_theme,
             ),
             ft.IconButton(ft.Icons.PERSON_OUTLINED, icon_color=t["text_primary"],
-                          hover_color=t["bg_subtle"], tooltip="Mi cuenta"),
+                          hover_color=t["bg_subtle"], tooltip="Mi cuenta",
+                          on_click=on_account),
             ft.IconButton(ft.Icons.FAVORITE_BORDER, icon_color=t["text_primary"],
-                          hover_color=t["bg_subtle"], tooltip="Favoritos"),
+                          hover_color=t["bg_subtle"], tooltip="Favoritos",
+                          on_click=on_favorites),
             ft.Container(
                 badge=ft.Badge(label=badge_label, bgcolor=t["accent_bg"],
                                text_color=t["accent_fg"], small_size=14, large_size=14,
@@ -586,7 +589,7 @@ def _featured_carousel(t: dict[str, str], add_to_cart) -> ft.Container:
     )
 
 
-def _hero(t: dict[str, str]) -> ft.Container:
+def _hero(t: dict[str, str], on_explore, on_offers) -> ft.Container:
     """Banner principal con degradado metálico sutil y bordes finos (1px).
 
     Hoy el banner es solo texto y casillas decorativas (_hero_tile). Si mañana
@@ -622,7 +625,8 @@ def _hero(t: dict[str, str]) -> ft.Container:
                         style=ft.ButtonStyle(
                             bgcolor=t["accent_bg"], color=t["accent_fg"],
                             shape=ft.RoundedRectangleBorder(radius=10),
-                            padding=ft.Padding.symmetric(horizontal=22, vertical=0))),
+                            padding=ft.Padding.symmetric(horizontal=22, vertical=0)),
+                        on_click=on_explore),
                     ft.OutlinedButton(
                         content=ft.Text("Ofertas de la semana", no_wrap=True,
                                         weight=ft.FontWeight.W_600,
@@ -631,7 +635,8 @@ def _hero(t: dict[str, str]) -> ft.Container:
                         style=ft.ButtonStyle(
                             side=ft.BorderSide(1, t["border"]), color=t["text_primary"],
                             shape=ft.RoundedRectangleBorder(radius=10),
-                            padding=ft.Padding.symmetric(horizontal=20, vertical=0))),
+                            padding=ft.Padding.symmetric(horizontal=20, vertical=0)),
+                        on_click=on_offers),
                 ],
             ),
             ft.Text("ENVÍO 24 H · GARANTÍA 3 AÑOS · DEVOLUCIÓN 30 DÍAS", size=11,
@@ -699,11 +704,12 @@ def _categories(t: dict[str, str], state: dict, select_cat) -> ft.Container:
     )
 
 
-def _products(t: dict[str, str], add_to_cart, cat: int = 0, show_all=None) -> ft.Container:
+def _products(t: dict[str, str], add_to_cart, cat: int = 0, show_all=None, search: str = "", offers: bool = False, on_show_all=None) -> ft.Container:
     """Encabezado de sección + rejilla Bento de productos (6+3+3 y luego 3).
 
     Si cat > 0, la rejilla muestra solo los productos de esa categoría
-    (cat es el índice 1..5 de NAV_LINKS; cat=0 muestra todos)."""
+    (cat es el índice 1..5 de NAV_LINKS; cat=0 muestra todos).
+    Si search tiene texto, filtra por nombre o specs (sin distinción de mayúsculas)."""
     header = ft.Row(
         alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
         vertical_alignment=ft.CrossAxisAlignment.CENTER,
@@ -712,11 +718,20 @@ def _products(t: dict[str, str], add_to_cart, cat: int = 0, show_all=None) -> ft
             ft.Column(spacing=2, controls=[
                 ft.Text("Lo más vendido de esta semana", size=13, font_family=th.FONT_UI,
                         color=t["text_secondary"])]),
-            ft.Row(spacing=4, vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                   controls=[
-                       ft.Text("Ver todo", size=13, weight=ft.FontWeight.W_600,
-                               font_family=th.FONT_UI_SEMI, color=t["alert"]),
-                       ft.Icon(ft.Icons.CHEVRON_RIGHT, size=16, color=t["alert"])]),
+            ft.Container(
+                content=ft.Row(
+                    spacing=4,
+                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                    controls=[
+                        ft.Text("Ver todo", size=13, weight=ft.FontWeight.W_600,
+                                font_family=th.FONT_UI_SEMI, color=t["alert"]),
+                        ft.Icon(ft.Icons.CHEVRON_RIGHT, size=16, color=t["alert"]),
+                    ],
+                    wrap=True,
+                ),
+                on_click=on_show_all,
+                ink=True,
+            ),
         ],
     )
     if cat > 0:
@@ -724,9 +739,18 @@ def _products(t: dict[str, str], add_to_cart, cat: int = 0, show_all=None) -> ft
         visibles = [p for p in CATALOGO_PRODUCTOS if p["categoria"] == categoria]
     else:
         visibles = CATALOGO_PRODUCTOS
+    if search:
+        term = search.lower()
+        visibles = [
+            p
+            for p in visibles
+            if term in p["nombre"].lower() or term in p["specs"].lower()
+        ]
+    if offers:
+        visibles = [p for p in CATALOGO_PRODUCTOS if p.get("precio_anterior") is not None]
     grid = ft.ResponsiveRow(
         columns=12, spacing=14, run_spacing=14,
-        controls=[_product_card(t, p, add_to_cart) for p in visibles] + [_catalogue_tile(t, show_all)])
+        controls=[_product_card(t, p, add_to_cart) for p in visibles] + [_catalogue_tile(t, on_show_all)])
     return _section(ft.Column(spacing=20, controls=[header, grid]),
                     top=0, bottom=28)
 
@@ -749,7 +773,7 @@ def _benefits(t: dict[str, str]) -> ft.Container:
     )
 
 
-def _newsletter(t: dict[str, str]) -> ft.Container:
+def _newsletter(t: dict[str, str], on_subscribe) -> ft.Container:
     """Boletín: campo y botón EN UNA SOLA FILA, sin partir el texto del botón."""
     left = ft.Column(
         col={"xs": 12, "md": 6},
@@ -762,24 +786,25 @@ def _newsletter(t: dict[str, str]) -> ft.Container:
                     color=t["text_secondary"]),
         ],
     )
+    email_field = ft.TextField(
+        hint_text="tu@email.com",
+        expand_loose=True,
+        filled=True,
+        fill_color=t["bg_subtle"],
+        border=ft.NoInputBorder(),
+        border_radius=10,
+        dense=True,
+        height=44,
+        color=t["text_primary"],
+        hint_style=ft.TextStyle(color=t["text_secondary"], font_family=th.FONT_UI),
+        content_padding=ft.Padding(14, 10, 14, 10),
+    )
     form = ft.Row(
         col={"xs": 12, "md": 6},
         spacing=10, wrap=True, run_spacing=10,
         vertical_alignment=ft.CrossAxisAlignment.CENTER,
         controls=[
-            ft.TextField(
-                hint_text="tu@email.com",
-                expand_loose=True,
-                filled=True,
-                fill_color=t["bg_subtle"],
-                border=ft.NoInputBorder(),
-                border_radius=10,
-                dense=True,
-                height=44,
-                color=t["text_primary"],
-                hint_style=ft.TextStyle(color=t["text_secondary"], font_family=th.FONT_UI),
-                content_padding=ft.Padding(14, 10, 14, 10),
-            ),
+            email_field,
             ft.Button(
                 content=ft.Text("Suscribirme", no_wrap=True, weight=ft.FontWeight.W_600,
                                 font_family=th.FONT_UI_SEMI),
@@ -787,7 +812,9 @@ def _newsletter(t: dict[str, str]) -> ft.Container:
                 style=ft.ButtonStyle(
                     bgcolor=t["accent_bg"], color=t["accent_fg"],
                     shape=ft.RoundedRectangleBorder(radius=10),
-                    padding=ft.Padding.symmetric(horizontal=22, vertical=0))),
+                    padding=ft.Padding.symmetric(horizontal=22, vertical=0)),
+                on_click=lambda e: on_subscribe(email_field.value),
+            ),
         ],
     )
     return _section(
@@ -804,7 +831,7 @@ def _newsletter(t: dict[str, str]) -> ft.Container:
     )
 
 
-def _footer(t: dict[str, str]) -> ft.Container:
+def _footer(t: dict[str, str], on_footer_link) -> ft.Container:
     """Pie de página: marca + 4 columnas de enlaces + línea legal."""
     brand = ft.Column(
         col={"xs": 12, "md": 4},
@@ -827,7 +854,12 @@ def _footer(t: dict[str, str]) -> ft.Container:
             controls=[
                 ft.Text(title, size=13, weight=ft.FontWeight.W_700,
                         font_family=th.FONT_UI_BOLD, color=t["text_primary"]),
-                *[ft.Text(item, size=12, font_family=th.FONT_UI, color=t["text_secondary"])
+                *[ft.Container(
+                    content=ft.Text(item, size=12, font_family=th.FONT_UI,
+                                    color=t["text_secondary"]),
+                    on_click=lambda e, it=item: on_footer_link(it),
+                    ink=True,
+                  )
                   for item in items]])
         for title, items in FOOTER_COLS
     ]
@@ -839,12 +871,25 @@ def _footer(t: dict[str, str]) -> ft.Container:
             ft.Text("© 2026 Tech Store. Precision Tech Retail.", size=11,
                     font_family=th.FONT_MONO, color=t["text_secondary"]),
             ft.Row(spacing=16, controls=[
-                ft.Text("Privacidad", size=11, font_family=th.FONT_UI,
-                        color=t["text_secondary"]),
-                ft.Text("Términos", size=11, font_family=th.FONT_UI,
-                        color=t["text_secondary"]),
-                ft.Text("Cookies", size=11, font_family=th.FONT_UI,
-                        color=t["text_secondary"])]),
+                ft.Container(
+                    content=ft.Text("Privacidad", size=11, font_family=th.FONT_UI,
+                                    color=t["text_secondary"]),
+                    on_click=lambda e: on_footer_link("Privacidad"),
+                    ink=True,
+                ),
+                ft.Container(
+                    content=ft.Text("Términos", size=11, font_family=th.FONT_UI,
+                                    color=t["text_secondary"]),
+                    on_click=lambda e: on_footer_link("Términos"),
+                    ink=True,
+                ),
+                ft.Container(
+                    content=ft.Text("Cookies", size=11, font_family=th.FONT_UI,
+                                    color=t["text_secondary"]),
+                    on_click=lambda e: on_footer_link("Cookies"),
+                    ink=True,
+                ),
+            ]),
         ],
     )
     return ft.Container(
@@ -866,15 +911,124 @@ def _footer(t: dict[str, str]) -> ft.Container:
 
 def build_home_screen(page: ft.Page) -> None:
     """Monta la pantalla principal de Tech Store (solo diseño, sin lógica)."""
-    page.title = "Tech Store — Precision Tech Retail"
-
     # Estado de la interfaz: qué tema está activo, qué píldora está elegida
     # y el carrito de compras de ESTA sesión (diccionario {id: cantidad}).
-    state = {"mode": "dark", "cat": 0, "cart": {}}
+    state = {"mode": "dark", "cat": 0, "cart": {}, "search": "", "offers": False}
 
     # Posición de scroll de la página: la actualiza on_scroll en cada píldora.
     # Se usa para no perder el scroll al reconstruir la pantalla.
     scroll_pos = {"y": 0}
+
+    def _on_search(value: str) -> None:
+        state["search"] = value
+        render()
+
+    def _show_account(e=None) -> None:
+        """Dialog MVP: cuenta de demostración."""
+        t = th.THEMES[state["mode"]]
+        page.show_dialog(
+            ft.AlertDialog(
+                modal=True,
+                title=ft.Text("Mi cuenta", size=16, weight=ft.FontWeight.BOLD,
+                              color=t["text_primary"]),
+                content=ft.Text("Sesión de demostración (MVP). Función en desarrollo.",
+                                size=13, color=t["text_secondary"]),
+                actions=[
+                    ft.TextButton("Cerrar",
+                                  on_click=lambda e: page.pop_dialog(),
+                                  style=ft.TextStyle(color=t["text_secondary"]))
+                ],
+                bgcolor=t["bg_surface"],
+            )
+        )
+
+    def _show_favorites(e=None) -> None:
+        """Dialog MVP: lista de favoritos vacía."""
+        t = th.THEMES[state["mode"]]
+        page.show_dialog(
+            ft.AlertDialog(
+                modal=True,
+                title=ft.Text("Favoritos", size=16, weight=ft.FontWeight.BOLD,
+                              color=t["text_primary"]),
+                content=ft.Text("Aún no has añadido productos a favoritos (base del MVP).",
+                                size=13, color=t["text_secondary"]),
+                actions=[
+                    ft.TextButton("Cerrar",
+                                  on_click=lambda e: page.pop_dialog(),
+                                  style=ft.TextStyle(color=t["text_secondary"]))
+                ],
+                bgcolor=t["bg_surface"],
+            )
+        )
+
+    def _explore_catalog(e=None) -> None:
+        """Limpia filtros y muestra todo el catálogo."""
+        state["cat"] = 0
+        state["search"] = ""
+        state["offers"] = False
+        render()
+
+    def _show_offers(e=None) -> None:
+        """Muestra solo productos con descuento (ofertas de la semana)."""
+        state["cat"] = 0
+        state["search"] = ""
+        state["offers"] = True
+        render()
+
+    def _subscribe(email: str) -> None:
+        """Valida y confirma la suscripción al boletín (MVP)."""
+        t = th.THEMES[state["mode"]]
+        if "@" in email and "." in email:
+            page.show_dialog(
+                ft.AlertDialog(
+                    modal=True,
+                    title=ft.Text("Gracias", size=16, weight=ft.FontWeight.BOLD,
+                                  color=t["text_primary"]),
+                    content=ft.Text("Te has suscrito a nuestro boletín de ofertas.",
+                                    size=13, color=t["text_secondary"]),
+                    actions=[
+                        ft.TextButton("Cerrar",
+                                      on_click=lambda e: page.pop_dialog(),
+                                      style=ft.TextStyle(color=t["text_secondary"]))
+                    ],
+                    bgcolor=t["bg_surface"],
+                )
+            )
+        else:
+            page.show_dialog(
+                ft.AlertDialog(
+                    modal=True,
+                    title=ft.Text("Correo inválido", size=16, weight=ft.FontWeight.BOLD,
+                                  color=t["text_primary"]),
+                    content=ft.Text("Ingresa una dirección de correo válida.",
+                                    size=13, color=t["text_secondary"]),
+                    actions=[
+                        ft.TextButton("Cerrar",
+                                      on_click=lambda e: page.pop_dialog(),
+                                      style=ft.TextStyle(color=t["text_secondary"]))
+                    ],
+                    bgcolor=t["bg_surface"],
+                )
+            )
+
+    def _footer_link(item: str) -> None:
+        """Dialog MVP: enlace del footer en desarrollo."""
+        t = th.THEMES[state["mode"]]
+        page.show_dialog(
+            ft.AlertDialog(
+                modal=True,
+                title=ft.Text("Enlace en desarrollo", size=16, weight=ft.FontWeight.BOLD,
+                              color=t["text_primary"]),
+                content=ft.Text(f"La sección «{item}» estará disponible próximamente (MVP).",
+                                size=13, color=t["text_secondary"]),
+                actions=[
+                    ft.TextButton("Cerrar",
+                                  on_click=lambda e: page.pop_dialog(),
+                                  style=ft.TextStyle(color=t["text_secondary"]))
+                ],
+                bgcolor=t["bg_surface"],
+            )
+        )
 
     def toggle_theme(e: ft.ControlEvent) -> None:
         state["mode"] = "light" if state["mode"] == "dark" else "dark"
@@ -1048,15 +1202,16 @@ def build_home_screen(page: ft.Page) -> None:
                                  else ft.CrossAxisAlignment.STRETCH),
             controls=[
                 _promo_bar(t),
-                _header(t, state, toggle_theme, _badge_label(), show_cart),
-                _hero(t),
+                _header(t, state, toggle_theme, _badge_label(), show_cart, _on_search, _show_account, _show_favorites),
+                _hero(t, _explore_catalog, _show_offers),
                 _featured_carousel(t, _add_to_cart),
                 _stats(t),
                 _categories(t, state, select_cat),
-                _products(t, _add_to_cart, state["cat"], show_all),
+                _products(t, _add_to_cart, state["cat"], show_all, state["search"], state["offers"],
+                          on_show_all=_explore_catalog),
                 _benefits(t),
-                _newsletter(t),
-                _footer(t),
+                _newsletter(t, _subscribe),
+                _footer(t, _footer_link),
             ],
         )
         page.add(root_col)

@@ -71,8 +71,7 @@ capturas) van a la carpeta de la sesión o `/tmp`, **nunca** dentro del reposito
   "md":..., "lg":...}`. No existen constantes tipo `COL_FULL`/`COL_HALF`.
 - La app arranca en **tema oscuro**; el toggle llama a `render()` que reconstruye la
   pantalla y ajusta `page.theme_mode` y `page.bgcolor`.
-- Las píldoras de categorías **no filtran nada a propósito** (no hay lógica de
-  negocio aún). No lo trates como bug ni implementes el filtrado sin instrucción.
+- Las píldoras de categorías **filtran por categoría** (clic activa/desactiva el filtro; «Ver todo el catálogo» lo limpia). Implementado en `frontend/home_screen.py` (`_products` con `state["cat"]`). No lo marques como bug.
 - No implementes funcionalidades de clases futuras (búsqueda, carrito, login,
   SQLite, APIs, etc.) salvo indicación explícita. El orden lo define el avance del
   grupo. No cambies nombres de carpetas sin razón respaldada por el curso.

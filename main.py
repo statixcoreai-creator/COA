@@ -9,6 +9,12 @@
 # escritorio, cambia view a ft.AppView.FLET_APP.
 
 import flet as ft
+import webbrowser
+
+# Evita que Flet abra el navegador automáticamente al iniciar.
+# El servidor web se levanta igual en http://127.0.0.1:8550/;
+# tú abres la pestaña manualmente cuando quieras.
+webbrowser.open = lambda *args, **kwargs: None
 
 from frontend.home_screen import build_home_screen
 from frontend.theme import FONT_UI
@@ -36,6 +42,7 @@ def main(page: ft.Page) -> None:
     page.padding = 0            # el control de márgenes lo hace la propia UI
     page.fonts = FONTS          # fuentes descargadas en assets/fonts/
     page.theme = ft.Theme(font_family=FONT_UI)  # fuente base de toda la app
+    page.title = "Tech Store — Precision Hardware"
     build_home_screen(page)
 
 
