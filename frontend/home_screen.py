@@ -201,6 +201,9 @@ def _product_card(t: dict[str, str], item: dict, add_to_cart) -> ft.Container:
                                 ft.Text(item["specs"], size=11, font_family=th.FONT_MONO,
                                         color=t["text_secondary"],
                                         max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
+                                ft.Text(item["descripcion"], size=11, font_family=th.FONT_UI,
+                                        color=t["text_secondary"],
+                                        max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
                             ],
                         ),
                         ft.Container(
@@ -259,16 +262,25 @@ def _product_card(t: dict[str, str], item: dict, add_to_cart) -> ft.Container:
                                             decoration=ft.TextDecoration.LINE_THROUGH)),
                             ],
                         ),
-                        # Botón circular minimalista (34x34) en vez del botón azul grande.
-                        # Llama a la lógica del carrito (backend/carrito.py) y
-                        # repinta la pantalla para actualizar el contador.
+                        # Acción explícita: mantiene la lógica del carrito y
+                        # ayuda a entender qué hace el control.
                         ft.Container(
-                            width=34, height=34, border_radius=17,
+                            height=36, border_radius=10,
                             bgcolor=t["accent_bg"],
                             alignment=ft.Alignment.CENTER,
                             ink=True,
                             on_click=lambda e, pid=item["id"]: add_to_cart(pid),
-                            content=ft.Icon(ft.Icons.ADD, size=18, color=t["accent_fg"]),
+                            padding=ft.Padding(10, 0, 10, 0),
+                            content=ft.Row(
+                                spacing=6,
+                                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                                controls=[
+                                    ft.Icon(ft.Icons.ADD, size=16, color=t["accent_fg"]),
+                                    ft.Text("Añadir", size=12, weight=ft.FontWeight.W_600,
+                                            font_family=th.FONT_UI_SEMI,
+                                            color=t["accent_fg"], no_wrap=True),
+                                ],
+                            ),
                         ),
                     ],
                 ),
@@ -325,20 +337,26 @@ def _benefit_item(t: dict[str, str], title: str, desc: str, icon: str) -> ft.Con
 
 
 def _hero_tile(t: dict[str, str], icon: str, w: int, h: int,
-               border_color: str | None = None) -> ft.Container:
-    """Casilla decorativa del hero (solo adorno, sin función real).
-
-    El ft.Icon de dentro es el hueco donde mañana podria entrar una
-    ft.Image con el banner secundario correspondiente (archivos en
-    assets/images/). Por ahora se deja el icono, tal cual.
-    """
+               border_color: str | None = None,
+               image_src: str | None = None) -> ft.Container:
+    """Casilla visual del hero con imagen de producto e icono de respaldo."""
     return ft.Container(
         width=w, height=h,
         bgcolor=t["bg_subtle"],
         border=ft.Border.all(1, border_color or t["border"]),
         border_radius=12,
         alignment=ft.Alignment.CENTER,
-        content=ft.Icon(icon, size=32, color=t["text_secondary"]),
+        clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
+        content=(
+            ft.Image(
+                src=image_src,
+                fit=ft.BoxFit.COVER,
+                border_radius=12,
+                error_content=ft.Icon(icon, size=32, color=t["text_secondary"]),
+            )
+            if image_src
+            else ft.Icon(icon, size=32, color=t["text_secondary"])
+        ),
     )
 
 
@@ -544,6 +562,7 @@ def _featured_carousel(t: dict[str, str], add_to_cart) -> ft.Container:
     # Posición de scroll del carrusel: empieza en 0 porque row.offset
     # es None hasta que el usuario scrollea por primera vez.
     scroll_pos = {"x": 0}
+    carousel_index = {"value": 0}
 
     # ListView horizontal: respeta el ancho del contenedor padre y
     # las tarjetas se cortan en el borde en lugar de desbordarse.
@@ -555,14 +574,42 @@ def _featured_carousel(t: dict[str, str], add_to_cart) -> ft.Container:
         clip_behavior=ft.ClipBehavior.HARD_EDGE,
     )
 
+    position_text = ft.Text(
+        f"1 / {len(cards)}",
+        size=11,
+        font_family=th.FONT_MONO,
+        color=t["text_secondary"],
+    )
+    dots = [
+        ft.Container(
+            width=18 if i == 0 else 7,
+            height=7,
+            border_radius=4,
+            bgcolor=t["alert"] if i == 0 else t["border"],
+        )
+        for i in range(len(cards))
+    ]
+
+    def update_indicator() -> None:
+        position_text.value = f"{carousel_index['value'] + 1} / {len(cards)}"
+        position_text.update()
+        for i, dot in enumerate(dots):
+            dot.width = 18 if i == carousel_index["value"] else 7
+            dot.bgcolor = t["alert"] if i == carousel_index["value"] else t["border"]
+            dot.update()
+
     # scroll_to es una coroutine en Flet 1.1.4: sin await nunca se ejecuta.
     async def prev_clicked(e):
-        scroll_pos["x"] = max(0, scroll_pos["x"] - 400)
+        carousel_index["value"] = max(0, carousel_index["value"] - 1)
+        scroll_pos["x"] = carousel_index["value"] * 292
         await row.scroll_to(offset=scroll_pos["x"], duration=300)
+        update_indicator()
 
     async def next_clicked(e):
-        scroll_pos["x"] += 400
+        carousel_index["value"] = min(len(cards) - 1, carousel_index["value"] + 1)
+        scroll_pos["x"] = carousel_index["value"] * 292
         await row.scroll_to(offset=scroll_pos["x"], duration=300)
+        update_indicator()
 
     return _section(
         ft.Column(spacing=16, controls=[
@@ -576,27 +623,29 @@ def _featured_carousel(t: dict[str, str], add_to_cart) -> ft.Container:
                         ft.Text("Lo mejor de nuestra colección", size=12, font_family=th.FONT_UI,
                                 color=t["text_secondary"]),
                     ]),
-                    ft.Row(spacing=8, controls=[
-                        ft.IconButton(ft.Icons.CHEVRON_LEFT, icon_color=t["text_secondary"],
-                                      tooltip="Anterior", on_click=prev_clicked),
-                        ft.IconButton(ft.Icons.CHEVRON_RIGHT, icon_color=t["text_secondary"],
-                                      tooltip="Siguiente", on_click=next_clicked),
-                    ]),
+                    ft.Row(
+                        spacing=8,
+                        wrap=True,
+                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                        controls=[
+                            position_text,
+                            ft.Row(spacing=4, controls=dots),
+                            ft.IconButton(ft.Icons.CHEVRON_LEFT, icon_color=t["text_secondary"],
+                                          tooltip="Anterior", on_click=prev_clicked),
+                            ft.IconButton(ft.Icons.CHEVRON_RIGHT, icon_color=t["text_secondary"],
+                                          tooltip="Siguiente", on_click=next_clicked),
+                        ],
+                    ),
                 ],
             ),
             row,
         ]),
-        top=0, bottom=28,
+        top=0, bottom=24,
     )
 
 
 def _hero(t: dict[str, str], on_explore, on_offers) -> ft.Container:
-    """Banner principal con degradado metálico sutil y bordes finos (1px).
-
-    Hoy el banner es solo texto y casillas decorativas (_hero_tile). Si mañana
-    se quiere imagen de fondo, el hueco está aquí: añadir un ft.Image dentro
-    del contenedor principal con el archivo en assets/images/.
-    """
+    """Banner principal con composición visual de productos destacados."""
     left = ft.Column(
         col={"xs": 12, "md": 6},
         spacing=14,
@@ -653,12 +702,16 @@ def _hero(t: dict[str, str], on_explore, on_offers) -> ft.Container:
         spacing=14,
         controls=[
             ft.Column(spacing=14, controls=[
-                _hero_tile(t, ft.Icons.LAPTOP_MAC, 170, 120),
-                _hero_tile(t, ft.Icons.KEYBOARD, 170, 90),
+                _hero_tile(t, ft.Icons.LAPTOP_MAC, 170, 120,
+                           image_src="images/productos/laptop-zenith.png"),
+                _hero_tile(t, ft.Icons.KEYBOARD, 170, 90,
+                           image_src="images/productos/teclado-k8.png"),
             ]),
             ft.Column(spacing=14, controls=[
-                _hero_tile(t, ft.Icons.SMARTPHONE, 130, 150),
-                _hero_tile(t, ft.Icons.HEADPHONES, 130, 100, t["alert"]),
+                _hero_tile(t, ft.Icons.SMARTPHONE, 130, 150,
+                           image_src="images/productos/smartphone-nova.png"),
+                _hero_tile(t, ft.Icons.HEADPHONES, 130, 100, t["alert"],
+                           image_src="images/productos/auriculares-anc.png"),
             ]),
         ],
     )
@@ -677,7 +730,7 @@ def _hero(t: dict[str, str], on_explore, on_offers) -> ft.Container:
                                      vertical_alignment=ft.CrossAxisAlignment.CENTER,
                                      controls=[left, right]),
         ),
-        top=28, bottom=28,
+        top=28, bottom=24,
     )
 
 
@@ -687,21 +740,24 @@ def _stats(t: dict[str, str]) -> ft.Container:
         ft.ResponsiveRow(
             columns=12, spacing=12, run_spacing=12,
             controls=[_stat_card(t, v, l, s) for v, l, s in STATS]),
-        top=0, bottom=28,
+        top=0, bottom=24,
     )
 
 
 def _categories(t: dict[str, str], state: dict, select_cat) -> ft.Container:
     """Filtros: píldoras de categoría con contador y toggle (clic activa/desactiva)."""
     counts = _category_counts()
-    pills = []
+    pills = [
+        _pill(t, "Todas", len(CATALOGO_PRODUCTOS), state["cat"] == 0,
+              select_cat(0))
+    ]
     for i, link in enumerate(NAV_LINKS, start=1):
         pills.append(_pill(t, link, counts.get(link, 0), state["cat"] == i,
                            select_cat(i)))
     return _section(
         ft.Row(spacing=10, wrap=True, run_spacing=10,
                vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=pills),
-        top=0, bottom=28,
+        top=0, bottom=24,
     )
 
 
@@ -753,7 +809,7 @@ def _products(t: dict[str, str], add_to_cart, cat: int = 0, show_all=None, searc
         columns=12, spacing=14, run_spacing=14,
         controls=[_product_card(t, p, add_to_cart) for p in visibles] + [_catalogue_tile(t, on_show_all)])
     return _section(ft.Column(spacing=20, controls=[header, grid]),
-                    top=0, bottom=28)
+                    top=0, bottom=24)
 
 
 def _benefits(t: dict[str, str]) -> ft.Container:
@@ -770,7 +826,7 @@ def _benefits(t: dict[str, str]) -> ft.Container:
                 controls=[_benefit_item(t, title, desc, icon)
                           for title, desc, icon in BENEFITS]),
         ),
-        top=0, bottom=28,
+        top=0, bottom=24,
     )
 
 
