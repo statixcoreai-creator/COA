@@ -31,6 +31,18 @@ def _buscar_producto(catalogo: list[dict], producto_id) -> dict | None:
     return None
 
 
+def _precio_actual(item: dict) -> Decimal:
+    """Precio actual del producto como Decimal.
+
+    Acepta el formato viejo (clave "precio", en EUR) y el nuevo de SQLite
+    ("precio_crc", colones enteros). El resultado se usa para validar y
+    para sumar totales SIN volver a redondear.
+    """
+    if "precio_crc" in item:
+        return Decimal(str(item["precio_crc"]))
+    return Decimal(str(item["precio"]))
+
+
 def _cantidad_valida(cantidad) -> bool:
     """Una cantidad es válida solo si es un entero positivo (no un booleano)."""
     return isinstance(cantidad, int) and not isinstance(cantidad, bool) and cantidad > 0
@@ -47,9 +59,8 @@ def agregar(carrito: dict, catalogo: list[dict], producto_id, cantidad: int = 1)
     item = _buscar_producto(catalogo, producto_id)
     if item is None:
         return False
-    precio = item["precio"]
-    if not isinstance(precio, (int, float)) or isinstance(precio, bool) \
-            or precio != precio or precio < 0:  # finito y no negativo
+    precio = _precio_actual(item)
+    if precio < 0:
         return False
     carrito[item["id"]] = carrito.get(item["id"], 0) + cantidad
     return True
@@ -100,16 +111,16 @@ def contar_unidades(carrito: dict) -> int:
 def calcular_total(carrito: dict, catalogo: list[dict]) -> Decimal:
     """Suma de subtotales (precio unitario × cantidad) con Decimal.
 
-    Usa el precio actual del catálogo ("precio"); los descuentos ya están
-    reflejados en ese valor y no se aplican por segunda vez. El resultado
-    se redondea a 2 decimales (la moneda del proyecto es € con 2 decimales).
+    Usa el precio actual del catálogo ("precio_crc" en SQLite, "precio" en
+    el respaldo viejo); los descuentos ya están reflejados en ese valor y
+    no se aplican por segunda vez. El resultado se redondea a 2 decimales.
     """
     total = Decimal("0")
     for pid, cantidad in carrito.items():
         item = _buscar_producto(catalogo, pid)
         if item is None:
             continue
-        total += Decimal(str(item["precio"])) * cantidad
+        total += _precio_actual(item) * cantidad
     return total.quantize(Decimal("0.01"))
 
 
@@ -124,7 +135,7 @@ def resumen_lineas(carrito: dict, catalogo: list[dict]) -> list[dict]:
         item = _buscar_producto(catalogo, pid)
         if item is None:
             continue
-        precio = Decimal(str(item["precio"]))
+        precio = _precio_actual(item)
         lineas.append({
             "id": pid,
             "nombre": item["nombre"],

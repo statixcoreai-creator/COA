@@ -12,6 +12,9 @@ venv/
 # Capturas y artefactos de verificación (no van al repositorio)
 .playwright-mcp/
 playwright-mcp/
+
+# Base de datos SQLite local (se crea sola al arrancar la app)
+*.db
 # Los PNG de la raíz son capturas sueltas; assets/images/ NO se ve afectado
 # porque el patrón empieza con "/" (solo mira la raíz del proyecto).
 /*.png

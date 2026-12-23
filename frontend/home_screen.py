@@ -9,13 +9,15 @@
 # con los colores del tema elegido, así que cambiar de tema es solo:
 #   1) cambiar state["mode"]  y  2) llamar a render() otra vez.
 # Los colores y las fuentes NO se escriben aquí: se leen de frontend/theme.py.
-# Los productos viven en frontend/catalogo.py (CATALOGO_PRODUCTOS); el resto de
-# textos son ficticios: no hay búsqueda, carrito, login ni base de datos.
-# Eso llegará más adelante desde backend/.
+# Los productos viven en SQLite (database/techstore.db, módulo
+# database/productos_db.py); frontend/catalogo.py es solo el respaldo que se
+# migra la primera vez. El resto de textos son ficticios: no hay búsqueda,
+# login ni FastAPI.
 
 import flet as ft
 
 from backend import carrito
+from database import productos_db
 from frontend import theme as th
 from frontend.catalogo import CATALOGO_PRODUCTOS
 
@@ -87,7 +89,7 @@ def _section(content: ft.Control, top: int = 24, bottom: int = 24) -> ft.Contain
 def _category_counts() -> dict[str, int]:
     """Cuántos productos hay por categoría (para el contador de las píldoras)."""
     counts = {link: 0 for link in NAV_LINKS}
-    for p in CATALOGO_PRODUCTOS:
+    for p in productos_db.obtener_todos():
         counts[p["categoria"]] = counts.get(p["categoria"], 0) + 1
     return counts
 
@@ -145,33 +147,42 @@ def _stat_card(t: dict[str, str], value: str, label: str, sub: str) -> ft.Contai
 
 
 # ---------------------------------------------------------------------------
-# Utilidades de formato para el catálogo (CATALOGO_PRODUCTOS)
+# Utilidades de formato de precios (los datos vienen ya convertidos de SQLite)
 # ---------------------------------------------------------------------------
 
 # Tasas fijas de referencia, consultadas el 23/12/2026 UTC (no son en vivo).
+# Se usan SOLO al migrar el catálogo a SQLite (database/productos_db.py).
 EUR_TO_USD = 1.070243
 EUR_TO_CRC = 473.341667
-SHIPPING_THRESHOLD_EUR = 50
+# Umbral de envío gratis: en colones y dólares ya convertidos (50 € ≈ 23.667 ₡
+# y 53,51 $). Es texto decorativo; cámbialo a mano si lo necesitas.
+SHIPPING_THRESHOLD_CRC = 23667
+SHIPPING_THRESHOLD_USD = 53.51
+
+
+def _icono(nombre: str) -> str:
+    """Convierte el nombre de icono guardado en SQLite ("LAPTOP") en el
+    icono de Flet correspondiente (ft.Icons.LAPTOP). Si no existe, usa un
+    icono genérico de etiqueta para no romper la tarjeta."""
+    return getattr(ft.Icons, nombre, ft.Icons.LABEL)
 
 
 def _precio_crc(precio) -> str:
-    """Convierte el precio base en euros a colones, redondeado al colón."""
+    """Formatea un precio ya convertido a colones (entero), al colón."""
     if precio is None:
         return ""
-    colones = round(float(precio) * EUR_TO_CRC)
-    return f"₡{colones:,}".replace(",", ".")
+    return f"₡{int(precio):,}".replace(",", ".")
 
 
 def _precio_usd(precio) -> str:
-    """Convierte el precio base en euros a dólares, con dos decimales."""
+    """Formatea un precio ya convertido a dólares (2 decimales)."""
     if precio is None:
         return ""
-    dolares = float(precio) * EUR_TO_USD
-    return f"${dolares:,.2f}"
+    return f"${float(precio):,.2f}"
 
 
 def _precio_str(precio) -> str:
-    """Devuelve el precio convertido a colones y dólares."""
+    """Devuelve el precio ya convertido a colones y dólares."""
     if precio is None:
         return ""
     return f"{_precio_crc(precio)} · {_precio_usd(precio)}"
@@ -246,7 +257,7 @@ def _product_card(t: dict[str, str], item: dict, add_to_cart) -> ft.Container:
                     content=ft.Image(
                         src=item["imagen"], expand=True,
                         fit=ft.BoxFit.COVER, border_radius=12,
-                        error_content=ft.Icon(item["icon"], size=56,
+                        error_content=ft.Icon(_icono(item["icon"]), size=56,
                                               color=t["text_secondary"]),
                     ),
                 ),
@@ -267,18 +278,18 @@ def _product_card(t: dict[str, str], item: dict, add_to_cart) -> ft.Container:
                             expand=True,
                             spacing=1,
                             controls=[
-                                ft.Text(_precio_crc(item["precio"]), size=14,
+                                ft.Text(_precio_crc(item["precio_crc"]), size=14,
                                         weight=ft.FontWeight.BOLD,
                                         font_family=th.FONT_MONO_BOLD,
                                         color=t["text_primary"]),
-                                ft.Text(_precio_usd(item["precio"]), size=12,
+                                ft.Text(_precio_usd(item["precio_usd"]), size=12,
                                         font_family=th.FONT_MONO,
                                         color=t["text_primary"]),
-                                ft.Text(_precio_str(item["precio_anterior"]), size=9,
+                                ft.Text(_precio_str(item["precio_anterior_crc"]), size=9,
                                         font_family=th.FONT_MONO,
                                         color=t["text_secondary"],
                                         max_lines=1, overflow=ft.TextOverflow.ELLIPSIS,
-                                        visible=item["precio_anterior"] is not None,
+                                        visible=item["precio_anterior_crc"] is not None,
                                         style=ft.TextStyle(
                                             decoration=ft.TextDecoration.LINE_THROUGH)),
                             ],
@@ -393,7 +404,9 @@ def _promo_bar(t: dict[str, str]) -> ft.Container:
         padding=ft.Padding(16, 7, 16, 7),
         alignment=ft.Alignment.CENTER,
         content=ft.Text(
-            PROMO_TEXT.format(shipping_threshold=_precio_str(SHIPPING_THRESHOLD_EUR)),
+            PROMO_TEXT.format(shipping_threshold=(
+                f"{_precio_crc(SHIPPING_THRESHOLD_CRC)} · "
+                f"{_precio_usd(SHIPPING_THRESHOLD_USD)}")),
             size=11, font_family=th.FONT_MONO,
             color=t["text_secondary"], text_align=ft.TextAlign.CENTER),
     )
@@ -499,9 +512,8 @@ def _header(t: dict[str, str], state: dict, toggle_theme, badge_label: str, show
 
 def _featured_carousel(t: dict[str, str], add_to_cart) -> ft.Container:
     """Carrusel horizontal con los 5 productos destacados (destacado=True)."""
-    # Filtramos los productos destacados del catálogo
-    from frontend.catalogo import CATALOGO_PRODUCTOS
-    featured = [p for p in CATALOGO_PRODUCTOS if p.get("destacado")]
+    # Filtramos los productos destacados del catálogo (ahora desde SQLite)
+    featured = [p for p in productos_db.obtener_todos() if p.get("destacado")]
     
     def make_card(item: dict) -> ft.Container:
         """Tarjeta compacta para el carrusel (más ancha que alta)."""
@@ -524,7 +536,7 @@ def _featured_carousel(t: dict[str, str], add_to_cart) -> ft.Container:
                         content=ft.Image(
                             src=item["imagen"], expand=True,
                             fit=ft.BoxFit.COVER, border_radius=10,
-                            error_content=ft.Icon(item["icon"], size=48,
+                            error_content=ft.Icon(_icono(item["icon"]), size=48,
                                                   color=t["text_secondary"]),
                         ),
                     ),
@@ -548,14 +560,14 @@ def _featured_carousel(t: dict[str, str], add_to_cart) -> ft.Container:
                                 expand=True,
                                 spacing=1,
                                 controls=[
-                                    ft.Text(_precio_str(item["precio"]), size=12,
+                                    ft.Text(_precio_str(item["precio_crc"]), size=12,
                                             weight=ft.FontWeight.BOLD,
                                             font_family=th.FONT_MONO_BOLD,
                                             color=t["text_primary"]),
-                                    ft.Text(_precio_str(item["precio_anterior"]), size=9,
+                                    ft.Text(_precio_str(item["precio_anterior_crc"]), size=9,
                                             font_family=th.FONT_MONO,
                                             color=t["text_secondary"],
-                                            visible=item["precio_anterior"] is not None,
+                                            visible=item["precio_anterior_crc"] is not None,
                                             style=ft.TextStyle(
                                                 decoration=ft.TextDecoration.LINE_THROUGH)),
                                 ],
@@ -774,7 +786,7 @@ def _categories(t: dict[str, str], state: dict, select_cat) -> ft.Container:
     """Filtros: píldoras de categoría con contador y toggle (clic activa/desactiva)."""
     counts = _category_counts()
     pills = [
-        _pill(t, "Todas", len(CATALOGO_PRODUCTOS), state["cat"] == 0,
+        _pill(t, "Todas", len(productos_db.obtener_todos()), state["cat"] == 0,
               select_cat(0))
     ]
     for i, link in enumerate(NAV_LINKS, start=1):
@@ -819,9 +831,9 @@ def _products(t: dict[str, str], add_to_cart, cat: int = 0, show_all=None, searc
     )
     if cat > 0:
         categoria = NAV_LINKS[cat - 1]
-        visibles = [p for p in CATALOGO_PRODUCTOS if p["categoria"] == categoria]
+        visibles = productos_db.obtener_por_categoria(categoria)
     else:
-        visibles = CATALOGO_PRODUCTOS
+        visibles = productos_db.obtener_todos()
     if search:
         term = search.lower()
         visibles = [
@@ -830,7 +842,8 @@ def _products(t: dict[str, str], add_to_cart, cat: int = 0, show_all=None, searc
             if term in p["nombre"].lower() or term in p["specs"].lower()
         ]
     if offers:
-        visibles = [p for p in CATALOGO_PRODUCTOS if p.get("precio_anterior") is not None]
+        visibles = [p for p in productos_db.obtener_todos()
+                    if p.get("precio_anterior_crc") is not None]
     grid = ft.ResponsiveRow(
         columns=12, spacing=14, run_spacing=14,
         controls=[_product_card(t, p, add_to_cart) for p in visibles] + [_catalogue_tile(t, on_show_all)])
@@ -840,7 +853,8 @@ def _products(t: dict[str, str], add_to_cart, cat: int = 0, show_all=None, searc
 
 def _benefits(t: dict[str, str]) -> ft.Container:
     """Franja de garantías en una sola superficie con bordes finos."""
-    shipping_threshold = _precio_str(SHIPPING_THRESHOLD_EUR)
+    shipping_threshold = (f"{_precio_crc(SHIPPING_THRESHOLD_CRC)} · "
+                          f"{_precio_usd(SHIPPING_THRESHOLD_USD)}")
     return _section(
         ft.Container(
             bgcolor=t["bg_surface"],
@@ -1000,6 +1014,12 @@ def build_home_screen(page: ft.Page) -> None:
     # y el carrito de compras de ESTA sesión (diccionario {id: cantidad}).
     state = {"mode": "dark", "cat": 0, "cart": {}, "search": "", "offers": False}
 
+    # Base de datos SQLite: se inicializa y se migra el catálogo de respaldo
+    # (frontend/catalogo.py) la primera vez. INSERT OR IGNORE evita
+    # duplicados y sobrescrituras en arranques posteriores.
+    productos_db.inicializar_bd()
+    productos_db.migrar_catalogo(CATALOGO_PRODUCTOS, EUR_TO_CRC, EUR_TO_USD)
+
     root_col: ft.Column | None = None
 
     def _on_search(value: str) -> None:
@@ -1147,7 +1167,7 @@ def build_home_screen(page: ft.Page) -> None:
     def _add_to_cart(item_id: int) -> None:
         """Agrega un producto al carrito: solo se actualiza el contador
         del badge. El diálogo se abre solo al pulsar el icono de la cesta."""
-        if carrito.agregar(state["cart"], CATALOGO_PRODUCTOS, item_id):
+        if carrito.agregar(state["cart"], productos_db.obtener_todos(), item_id):
             render()
 
     def _cart_line(t: dict[str, str], linea: dict) -> ft.Row:
@@ -1204,14 +1224,14 @@ def build_home_screen(page: ft.Page) -> None:
                                        tooltip="Disminuir",
                                        on_click=_chg(lambda pid=linea["id"]:
                                                     carrito.disminuir(state["cart"],
-                                                                      CATALOGO_PRODUCTOS, pid))),
+                                                                      productos_db.obtener_todos(), pid))),
                         ft.IconButton(ft.Icons.ADD, icon_size=16,
                                        icon_color=t["text_secondary"],
                                        hover_color=t["bg_subtle"],
                                        tooltip="Aumentar",
                                        on_click=_chg(lambda pid=linea["id"]:
                                                     carrito.incrementar(state["cart"],
-                                                                        CATALOGO_PRODUCTOS, pid))),
+                                                                        productos_db.obtener_todos(), pid))),
                         ft.IconButton(ft.Icons.DELETE, icon_size=16,
                                        icon_color=t["alert"],
                                        hover_color=t["bg_subtle"],
@@ -1225,9 +1245,9 @@ def build_home_screen(page: ft.Page) -> None:
 
     def _build_cart_dialog(t: dict[str, str]) -> ft.AlertDialog:
         """Diálogo con el contenido del carrito (o mensaje de carrito vacío)."""
-        lineas = carrito.resumen_lineas(state["cart"], CATALOGO_PRODUCTOS)
+        lineas = carrito.resumen_lineas(state["cart"], productos_db.obtener_todos())
         if lineas:
-            total = carrito.calcular_total(state["cart"], CATALOGO_PRODUCTOS)
+            total = carrito.calcular_total(state["cart"], productos_db.obtener_todos())
             contenido = ft.Column(
                 spacing=10,
                 controls=[

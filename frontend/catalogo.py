@@ -1,21 +1,25 @@
-# Catálogo temporal de productos de Tech Store.
+# Catálogo temporal de productos de Tech Store — RESPALDO DE LA MIGRACIÓN.
+#
+# ⚠️ Este catálogo YA NO es la fuente activa de datos: los productos ahora
+# viven en SQLite (database/techstore.db, módulo database/productos_db.py).
+# Este archivo se conserva SOLO como respaldo para la migración inicial:
+# database/productos_db.py.migrar_catalogo() lo lee la primera vez y luego
+# ya no se usa. Si editas productos, hazlo en la base de datos (o aquí y
+# borrando la BD para re-migrar, lo que perdería cualquier cambio posterior).
 #
 # Aquí viven los DATOS de los productos, separados de la interfaz.
 # Para personalizar cualquier producto, edita su diccionario aquí abajo:
 #   nombre, categoria, descripcion, specs, precio, precio_anterior,
 #   descuento, etiqueta, destacado, col, imagen e icon.
 #
-# Este catálogo es TEMPORAL: más adelante vendrá desde backend/ y SQLite,
-# pero la interfaz seguirá leyendo la misma lista de diccionarios.
-#
 # Claves de cada producto:
-#   id             -> entero único 1..13 (no repetir números)
+#   id             -> entero único 1..25 (no repetir números)
 #   nombre         -> nombre visible en la tarjeta
 #   categoria      -> debe coincidir con una de NAV_LINKS de home_screen.py
 #   descripcion    -> texto breve comercial (aún no se muestra en la tarjeta)
 #   specs          -> línea técnica corta que se ve bajo el nombre
-#   precio         -> número en EUR (ej. 1099.0); la interfaz lo muestra
-#                     convertido a CRC y USD con tasas fijas de referencia
+#   precio         -> número en EUR (ej. 1099.0); al migrar se convierte a
+#                     colones y dólares con las tasas de home_screen.py
 #   precio_anterior-> número o None; si hay, sale tachado junto al precio
 #   descuento      -> entero o None; si hay, la insignia muestra "-X%"
 #   etiqueta       -> texto o None (ej. "Nuevo"); solo se ve si NO hay descuento
