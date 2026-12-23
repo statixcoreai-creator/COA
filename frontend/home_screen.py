@@ -13,8 +13,6 @@
 # textos son ficticios: no hay búsqueda, carrito, login ni base de datos.
 # Eso llegará más adelante desde backend/.
 
-import asyncio
-
 import flet as ft
 
 from backend import carrito
@@ -28,7 +26,7 @@ from frontend.catalogo import CATALOGO_PRODUCTOS
 
 # Barra superior de avisos (se conserva el texto del proyecto anterior).
 PROMO_TEXT = ("🎉 Ofertas de tecnología · Envío gratis en pedidos superiores "
-              "a 50 € · Devoluciones en 30 días")
+              "a {shipping_threshold} · Devoluciones en 30 días")
 
 # Enlaces que se convierten en las píldoras de filtrado por categoría.
 NAV_LINKS = ["Portátiles", "Monitores", "Smartphones", "Wearables", "Audio",
@@ -45,7 +43,8 @@ STATS = [
 
 # Franja de garantías / ventajas: (título, descripción, icono).
 BENEFITS = [
-    ("Envío gratis", "En pedidos superiores a 50 €", ft.Icons.LOCAL_SHIPPING),
+    ("Envío gratis", "En pedidos superiores a {shipping_threshold}",
+     ft.Icons.LOCAL_SHIPPING),
     ("Devoluciones fáciles", "Tienes 30 días para cambiar de opinión", ft.Icons.REDEEM),
     ("Pago cifrado", "Protección completa en cada transacción", ft.Icons.LOCK),
     ("Soporte 24/7", "Estamos aquí para ayudarte siempre", ft.Icons.SUPPORT_AGENT),
@@ -149,16 +148,33 @@ def _stat_card(t: dict[str, str], value: str, label: str, sub: str) -> ft.Contai
 # Utilidades de formato para el catálogo (CATALOGO_PRODUCTOS)
 # ---------------------------------------------------------------------------
 
-def _precio_str(precio) -> str:
-    """Formatea un número como en el diseño original: 1099.0 -> "1.099 €".
+# Tasas fijas de referencia, consultadas el 23/12/2026 UTC (no son en vivo).
+EUR_TO_USD = 1.070243
+EUR_TO_CRC = 473.341667
+SHIPPING_THRESHOLD_EUR = 50
 
-    Si añades un precio con céntimos (ej. 99.99), se redondea al euro más
-    cercano al mostrarse. Para ver los céntimos exactos, cambia :,.0f
-    por :,.2f aquí.
-    """
+
+def _precio_crc(precio) -> str:
+    """Convierte el precio base en euros a colones, redondeado al colón."""
     if precio is None:
         return ""
-    return f"{precio:,.0f}".replace(",", ".") + " €"
+    colones = round(float(precio) * EUR_TO_CRC)
+    return f"₡{colones:,}".replace(",", ".")
+
+
+def _precio_usd(precio) -> str:
+    """Convierte el precio base en euros a dólares, con dos decimales."""
+    if precio is None:
+        return ""
+    dolares = float(precio) * EUR_TO_USD
+    return f"${dolares:,.2f}"
+
+
+def _precio_str(precio) -> str:
+    """Devuelve el precio convertido a colones y dólares."""
+    if precio is None:
+        return ""
+    return f"{_precio_crc(precio)} · {_precio_usd(precio)}"
 
 
 def _insignia(item: dict) -> str:
@@ -247,16 +263,21 @@ def _product_card(t: dict[str, str], item: dict, add_to_cart) -> ft.Container:
                     alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
                     vertical_alignment=ft.CrossAxisAlignment.CENTER,
                     controls=[
-                        ft.Row(
-                            spacing=8,
-                            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                        ft.Column(
+                            expand=True,
+                            spacing=1,
                             controls=[
-                                ft.Text(_precio_str(item["precio"]), size=16, weight=ft.FontWeight.BOLD,
+                                ft.Text(_precio_crc(item["precio"]), size=14,
+                                        weight=ft.FontWeight.BOLD,
                                         font_family=th.FONT_MONO_BOLD,
                                         color=t["text_primary"]),
-                                ft.Text(_precio_str(item["precio_anterior"]), size=12,
+                                ft.Text(_precio_usd(item["precio"]), size=12,
+                                        font_family=th.FONT_MONO,
+                                        color=t["text_primary"]),
+                                ft.Text(_precio_str(item["precio_anterior"]), size=9,
                                         font_family=th.FONT_MONO,
                                         color=t["text_secondary"],
+                                        max_lines=1, overflow=ft.TextOverflow.ELLIPSIS,
                                         visible=item["precio_anterior"] is not None,
                                         style=ft.TextStyle(
                                             decoration=ft.TextDecoration.LINE_THROUGH)),
@@ -372,7 +393,8 @@ def _promo_bar(t: dict[str, str]) -> ft.Container:
         padding=ft.Padding(16, 7, 16, 7),
         alignment=ft.Alignment.CENTER,
         content=ft.Text(
-            PROMO_TEXT, size=11, font_family=th.FONT_MONO,
+            PROMO_TEXT.format(shipping_threshold=_precio_str(SHIPPING_THRESHOLD_EUR)),
+            size=11, font_family=th.FONT_MONO,
             color=t["text_secondary"], text_align=ft.TextAlign.CENTER),
     )
 
@@ -522,18 +544,22 @@ def _featured_carousel(t: dict[str, str], add_to_cart) -> ft.Container:
                         alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
                         controls=[
-                            ft.Row(spacing=6, controls=[
-                                ft.Text(f"{item['precio']:,.0f} €".replace(",", "."),
-                                        size=16, weight=ft.FontWeight.BOLD,
-                                        font_family=th.FONT_MONO_BOLD,
-                                        color=t["text_primary"]),
-                                ft.Text(f"{(item['precio_anterior'] or 0):,.0f} €".replace(",", "."),
-                                        size=11, font_family=th.FONT_MONO,
-                                        color=t["text_secondary"],
-                                        visible=item["precio_anterior"] is not None,
-                                        style=ft.TextStyle(
-                                            decoration=ft.TextDecoration.LINE_THROUGH)),
-                            ]),
+                            ft.Column(
+                                expand=True,
+                                spacing=1,
+                                controls=[
+                                    ft.Text(_precio_str(item["precio"]), size=12,
+                                            weight=ft.FontWeight.BOLD,
+                                            font_family=th.FONT_MONO_BOLD,
+                                            color=t["text_primary"]),
+                                    ft.Text(_precio_str(item["precio_anterior"]), size=9,
+                                            font_family=th.FONT_MONO,
+                                            color=t["text_secondary"],
+                                            visible=item["precio_anterior"] is not None,
+                                            style=ft.TextStyle(
+                                                decoration=ft.TextDecoration.LINE_THROUGH)),
+                                ],
+                            ),
                             # Mismo ID = mismo artículo del carrito: el botón
                             # usa el mismo handler _add_to_cart que las tarjetas
                             # del catálogo completo (cantidad acumulada).
@@ -814,6 +840,7 @@ def _products(t: dict[str, str], add_to_cart, cat: int = 0, show_all=None, searc
 
 def _benefits(t: dict[str, str]) -> ft.Container:
     """Franja de garantías en una sola superficie con bordes finos."""
+    shipping_threshold = _precio_str(SHIPPING_THRESHOLD_EUR)
     return _section(
         ft.Container(
             bgcolor=t["bg_surface"],
@@ -823,7 +850,8 @@ def _benefits(t: dict[str, str]) -> ft.Container:
             content=ft.ResponsiveRow(
                 columns=12, spacing=20, run_spacing=16,
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                controls=[_benefit_item(t, title, desc, icon)
+                controls=[_benefit_item(
+                    t, title, desc.format(shipping_threshold=shipping_threshold), icon)
                           for title, desc, icon in BENEFITS]),
         ),
         top=0, bottom=24,
@@ -972,9 +1000,7 @@ def build_home_screen(page: ft.Page) -> None:
     # y el carrito de compras de ESTA sesión (diccionario {id: cantidad}).
     state = {"mode": "dark", "cat": 0, "cart": {}, "search": "", "offers": False}
 
-    # Posición de scroll de la página: la actualiza on_scroll en cada píldora.
-    # Se usa para no perder el scroll al reconstruir la pantalla.
-    scroll_pos = {"y": 0}
+    root_col: ft.Column | None = None
 
     def _on_search(value: str) -> None:
         state["search"] = value
@@ -1129,6 +1155,7 @@ def build_home_screen(page: ft.Page) -> None:
         def _chg(fn):
             def handler(e):
                 fn()
+                page.pop_dialog()
                 render()
                 show_cart()
             return handler
@@ -1152,9 +1179,14 @@ def build_home_screen(page: ft.Page) -> None:
                                         color=t["text_primary"], max_lines=1,
                                         overflow=ft.TextOverflow.ELLIPSIS),
                                 ft.Text(f"{linea['cantidad']} × "
-                                        f"{linea['precio_unitario']} € = "
-                                        f"{linea['subtotal']} €",
+                                        f"{_precio_crc(linea['precio_unitario'])} = "
+                                        f"{_precio_crc(linea['subtotal'])}",
                                         size=11, font_family=th.FONT_MONO,
+                                        color=t["text_secondary"]),
+                                ft.Text(f"{linea['cantidad']} × "
+                                        f"{_precio_usd(linea['precio_unitario'])} = "
+                                        f"{_precio_usd(linea['subtotal'])}",
+                                        size=10, font_family=th.FONT_MONO,
                                         color=t["text_secondary"]),
                             ],
                         ),
@@ -1195,6 +1227,7 @@ def build_home_screen(page: ft.Page) -> None:
         """Diálogo con el contenido del carrito (o mensaje de carrito vacío)."""
         lineas = carrito.resumen_lineas(state["cart"], CATALOGO_PRODUCTOS)
         if lineas:
+            total = carrito.calcular_total(state["cart"], CATALOGO_PRODUCTOS)
             contenido = ft.Column(
                 spacing=10,
                 controls=[
@@ -1208,10 +1241,19 @@ def build_home_screen(page: ft.Page) -> None:
                             ft.Text("Total", size=15, weight=ft.FontWeight.BOLD,
                                     font_family=th.FONT_UI_BOLD,
                                     color=t["text_primary"]),
-                            ft.Text(f"{carrito.calcular_total(state['cart'], CATALOGO_PRODUCTOS)} €",
-                                    size=16, weight=ft.FontWeight.BOLD,
-                                    font_family=th.FONT_MONO_BOLD,
-                                    color=t["text_primary"]),
+                            ft.Column(
+                                horizontal_alignment=ft.CrossAxisAlignment.END,
+                                spacing=1,
+                                controls=[
+                                    ft.Text(_precio_crc(total),
+                                        size=14, weight=ft.FontWeight.BOLD,
+                                        font_family=th.FONT_MONO_BOLD,
+                                        color=t["text_primary"]),
+                                    ft.Text(_precio_usd(total),
+                                        size=12, font_family=th.FONT_MONO,
+                                        color=t["text_primary"]),
+                                ],
+                            ),
                         ],
                     ),
                 ],
@@ -1234,62 +1276,49 @@ def build_home_screen(page: ft.Page) -> None:
         )
 
     def render() -> None:
-        """Vuelve a construir TODA la pantalla con los colores del tema activo."""
+        """Actualiza el contenido conservando el contenedor y posición de scroll."""
+        nonlocal root_col
         t = th.THEMES[state["mode"]]
         page.theme_mode = (ft.ThemeMode.DARK if state["mode"] == "dark"
                            else ft.ThemeMode.LIGHT)
         page.bgcolor = t["bg_main"]
-        # Conservar la posición de scroll entre reconstrucciones: si el usuario
-        # ya scrolleó, no queremos que la pantalla vuelva al inicio al cambiar
-        # de categoría o de tema. La posición real se guarda en scroll_pos["y"]
-        # (la actualiza on_scroll) y se restaura con scroll_to() al final.
-        prev_offset = scroll_pos["y"]
-        page.controls.clear()
         # STRETCH hace que cada sección reciba el ancho completo de la ventana.
         # Sin él, el Column deja que sus hijos se encogen a su ancho intrínseco
         # y todo queda pegado a la izquierda (con MAX_WIDTH numérico, en
         # cambio, se centra el bloque de ancho limitado).
-        root_col = ft.Column(
-            expand=True,
-            scroll=ft.ScrollMode.AUTO,
-            spacing=0,
-            on_scroll=_on_scroll,
-            horizontal_alignment=(ft.CrossAxisAlignment.CENTER
-                                 if th.MAX_WIDTH is not None
-                                 else ft.CrossAxisAlignment.STRETCH),
-            controls=[
-                _promo_bar(t),
-                _header(t, state, toggle_theme, _badge_label(), show_cart, _on_search, _show_account, _show_favorites),
-                _hero(t, _explore_catalog, _show_offers),
-                _featured_carousel(t, _add_to_cart),
-                _stats(t),
-                _categories(t, state, select_cat),
-                _products(t, _add_to_cart, state["cat"], show_all, state["search"], state["offers"],
-                          on_show_all=_explore_catalog),
-                _benefits(t),
-                _newsletter(t, _subscribe),
-                _footer(t, _footer_link),
-            ],
-        )
-        page.add(root_col)
-        page.update()
-        # Restaurar el scroll donde estaba el usuario (sin animación para que
-        # sea instantáneo y no se note el salto al cambiar de categoría).
-        # scroll_to es una coroutine: sin await nunca se ejecuta.
-        if prev_offset:
-            asyncio.get_event_loop().create_task(
-                root_col.scroll_to(offset=prev_offset, duration=0)
+        controls = [
+            _promo_bar(t),
+            _header(t, state, toggle_theme, _badge_label(), show_cart, _on_search, _show_account, _show_favorites),
+            _hero(t, _explore_catalog, _show_offers),
+            _featured_carousel(t, _add_to_cart),
+            _stats(t),
+            _categories(t, state, select_cat),
+            _products(t, _add_to_cart, state["cat"], show_all, state["search"], state["offers"],
+                      on_show_all=_explore_catalog),
+            _benefits(t),
+            _newsletter(t, _subscribe),
+            _footer(t, _footer_link),
+        ]
+        if root_col is None:
+            root_col = ft.Column(
+                expand=True,
+                scroll=ft.ScrollMode.AUTO,
+                spacing=0,
+                horizontal_alignment=(ft.CrossAxisAlignment.CENTER
+                                     if th.MAX_WIDTH is not None
+                                     else ft.CrossAxisAlignment.STRETCH),
+                controls=controls,
             )
-
-    def _on_scroll(e: ft.ControlEvent) -> None:
-        """Guarda la posición de scroll actual para restaurarla al repintar."""
-        scroll_pos["y"] = getattr(e, "pixels", scroll_pos["y"])
-
-    # El motor canvaskit de Flet 1.1.4 NO recalcula el layout al cambiar el ancho
-    # de la ventana: el lienzo se estira pero la rejilla se queda con el ancho
-    # antiguo. Avisamos a Flet con page.update() en cada redimensionado.
-    def _relayout_on_resize(e: ft.ControlEvent) -> None:
+            page.add(root_col)
+        else:
+            root_col.controls = controls
         page.update()
+
+    # CanvasKit 1.1.4 puede conservar las medidas anteriores de las rejillas
+    # responsive; reconstruir las secciones recalcula sus columnas y mantiene
+    # la columna raíz para no reiniciar la posición de scroll.
+    def _relayout_on_resize(e: ft.ControlEvent) -> None:
+        render()
 
     page.on_resize = _relayout_on_resize
 

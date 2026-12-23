@@ -14,7 +14,8 @@
 #   categoria      -> debe coincidir con una de NAV_LINKS de home_screen.py
 #   descripcion    -> texto breve comercial (aún no se muestra en la tarjeta)
 #   specs          -> línea técnica corta que se ve bajo el nombre
-#   precio         -> número (ej. 1099.0); la interfaz lo pinta "1.099 €"
+#   precio         -> número en EUR (ej. 1099.0); la interfaz lo muestra
+#                     convertido a CRC y USD con tasas fijas de referencia
 #   precio_anterior-> número o None; si hay, sale tachado junto al precio
 #   descuento      -> entero o None; si hay, la insignia muestra "-X%"
 #   etiqueta       -> texto o None (ej. "Nuevo"); solo se ve si NO hay descuento
