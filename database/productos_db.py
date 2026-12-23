@@ -61,6 +61,11 @@ _SQL_TODOS = "SELECT * FROM productos ORDER BY id"
 _SQL_POR_CATEGORIA = "SELECT * FROM productos WHERE categoria = ? ORDER BY id"
 _SQL_POR_ID = "SELECT * FROM productos WHERE id = ?"
 
+# UPDATE dinámico: solo se actualizan las columnas cuyo valor NO es None.
+# Las columnas y sus valores se construyen aquí, nunca con texto externo.
+_COLUMNAS_EDITABLES = ("nombre", "categoria", "descripcion",
+                       "precio_crc", "precio_usd")
+
 
 def obtener_conexion() -> sqlite3.Connection:
     """Abre la base de datos. row_factory permite leer filas por nombre."""
@@ -168,3 +173,38 @@ def obtener_por_id(producto_id: int) -> dict | None:
     with obtener_conexion() as conn:
         fila = conn.execute(_SQL_POR_ID, (producto_id,)).fetchone()
     return _fila_a_producto(fila) if fila else None
+
+
+def actualizar_por_id(producto_id: int, **cambios) -> dict | None:
+    """Actualiza SOLO las columnas permitidas de un producto.
+
+    Recibe por nombre las columnas editables (nombre, categoria,
+    descripcion, precio_crc, precio_usd); las que lleguen como None NO se
+    tocan. El id NUNCA se modifica aquí. Devuelve el producto actualizado
+    o None si el id no existe.
+
+    Validación: precios >= 0 y textos no vacíos. Si algún valor es
+    inválido se lanza ValueError ANTES de tocar la base de datos.
+    """
+    for col in cambios:
+        if col not in _COLUMNAS_EDITABLES:
+            raise ValueError(f"Columna no editable: {col}")
+
+    datos = {c: v for c, v in cambios.items() if v is not None}
+    if not datos:
+        raise ValueError("No se recibió ningún campo para actualizar")
+
+    for col in ("nombre", "categoria", "descripcion"):
+        if col in datos and not str(datos[col]).strip():
+            raise ValueError(f"{col} no puede estar vacío")
+    for col in ("precio_crc", "precio_usd"):
+        if col in datos and datos[col] < 0:
+            raise ValueError(f"{col} no puede ser negativo")
+
+    asignaciones = ", ".join(f"{c} = ?" for c in datos)
+    sql = f"UPDATE productos SET {asignaciones} WHERE id = ?"
+    with obtener_conexion() as conn:
+        cursor = conn.execute(sql, (*datos.values(), producto_id))
+        if cursor.rowcount == 0:
+            return None
+    return obtener_por_id(producto_id)
